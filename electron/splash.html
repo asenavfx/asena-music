@@ -1,0 +1,14 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Starting…</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b0b0a;color:#f1f1f7;font:15px "Segoe UI",system-ui,sans-serif;display:grid;place-items:center;overflow:hidden}
+  .glow{position:fixed;width:70vmax;height:70vmax;border-radius:50%;background:#ece8df;filter:blur(140px);opacity:.06;animation:d 6s ease-in-out infinite alternate}
+  @keyframes d{to{transform:translate(10vmax,8vmax) scale(1.2)}}
+  .box{text-align:center;position:relative}
+  .logo{width:84px;height:84px;border-radius:24px;margin:0 auto 18px;display:flex;align-items:flex-end;justify-content:center;gap:6px;padding:18px;box-sizing:border-box;background:#000;box-shadow:0 0 0 1px rgba(236,232,223,.2)}
+  .logo i{width:8px;background:#fff;border-radius:4px;animation:eq 1s ease-in-out infinite}
+  .logo i:nth-child(2){animation-delay:-.3s}.logo i:nth-child(3){animation-delay:-.6s}.logo i:nth-child(4){animation-delay:-.15s}
+  @keyframes eq{0%,100%{height:25%}50%{height:100%}} @keyframes pulse{50%{opacity:.6}}
+  p{color:#9a9bb0;margin:6px 0 0}
+</style></head>
+<body><div class="glow"></div><div class="box"><img src="icon.png" alt="" style="width:110px;height:110px;display:block;margin:0 auto 18px;border-radius:24px;animation:pulse 1.6s ease-in-out infinite"><b style="font-size:22px">Starting Asena Music…</b><p>Getting the music ready</p></div></body></html>

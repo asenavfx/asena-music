@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Asena Music</title>
+<meta name="theme-color" content="#0a0a0c">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Asena Music">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0a0c;--card:#131318;--line:#23232b;--line2:#34343f;--text:#f5f5f7;--sub:#9c9ca8;--accent:#a99bff;--hot:#ff8fb1;--display:"Bricolage Grotesque",system-ui,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;background:radial-gradient(700px 420px at 80% -10%,rgba(169,155,255,.22),transparent 60%),radial-gradient(500px 300px at -10% 30%,rgba(255,143,177,.1),transparent 60%),var(--bg);color:var(--text);font:400 16px/1.5 "Hanken Grotesk",system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 20px) 18px calc(env(safe-area-inset-bottom) + 30px)}
+.wrap{max-width:520px;margin:0 auto;display:grid;gap:18px}
+header{display:flex;align-items:center;gap:12px}
+header img{width:42px;height:42px;border-radius:12px}
+header b{font:800 21px var(--display);letter-spacing:-.01em}
+header a{margin-left:auto;color:var(--sub);font-size:14px;text-decoration:none}
+h1{font:800 clamp(34px,10vw,46px)/1 var(--display);letter-spacing:-.03em;margin:14px 0 0}
+h1 span{background:linear-gradient(92deg,#fff,var(--accent) 60%,var(--hot));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--sub);margin:0}
+.wave{height:46px;width:100%;display:block}
+.card{border:1px solid var(--line);border-radius:22px;background:rgba(19,19,24,.85);padding:18px;display:grid;gap:12px}
+.card h2{font:700 17px var(--display);margin:0}
+form{display:flex;gap:8px}
+input{flex:1;min-width:0;height:54px;border-radius:14px;border:1px solid var(--line2);background:var(--bg);color:var(--text);padding:0 16px;font:500 16px inherit;font-family:inherit}
+input:focus{outline:none;border-color:var(--accent)}
+button,.btn{height:54px;padding:0 20px;border-radius:14px;border:0;background:#fff;color:#0a0a0c;font:700 16px "Hanken Grotesk",system-ui;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line2)}
+.room{display:grid;grid-template-columns:48px 1fr auto;gap:12px;align-items:center;padding:10px;border-radius:16px;border:1px solid var(--line);background:var(--bg);text-decoration:none;color:inherit}
+.room .art{width:48px;height:48px;border-radius:11px;background:#1c1c24 center/cover;display:grid;place-items:center;font:800 18px var(--display);color:#0a0a0c}
+.room b{display:block;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.room span{color:var(--sub);font-size:13.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.room em{font-style:normal;font-size:12.5px;font-weight:700;padding:5px 10px;border-radius:999px;border:1px solid var(--line2);color:var(--sub)}
+.room em.on{background:#4ade80;color:#06210f;border:0}
+.room .x{background:none;border:0;color:var(--sub);height:auto;padding:4px;font-size:18px}
+.empty{color:var(--sub);font-size:14.5px;text-align:center;padding:10px}
+.tips p{margin:0}
+.tips{display:grid;gap:10px;font-size:14.5px;color:var(--sub)}
+.tips b{color:var(--text)}
+.err{color:var(--hot);font-size:14px;margin:0}
+.sw{display:flex;align-items:center;gap:14px;cursor:pointer}
+.sw span{flex:1;display:grid;gap:4px}.sw b{font:700 16px var(--display)}.sw small{color:var(--sub);font-size:13.5px;line-height:1.45}
+.sw input{position:absolute;opacity:0;pointer-events:none}
+.sw i{flex:none;width:50px;height:30px;border-radius:999px;background:var(--line2);position:relative;transition:background .2s}
+.sw i::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .25s}
+.sw input:checked+i{background:var(--accent)}.sw input:checked+i::after{transform:translateX(20px)}
+.sw input:focus-visible+i{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><img src="logo.svg" alt=""><b>Asena Music</b><a href="./">About</a></header>
+  <div>
+    <h1>Listen <span>together.</span></h1>
+    <p class="sub" style="margin-top:10px">Join a friend's room with their @username.</p>
+  </div>
+  <canvas class="wave" id="wave" aria-hidden="true"></canvas>
+
+  <div class="card">
+    <h2>Join a room</h2>
+    <form id="f"><input id="code" placeholder="@username, ID or room link" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Username, ID or room link"><button>Join</button></form>
+    <p class="err" id="err" hidden></p>
+  </div>
+
+  <div class="card">
+    <h2>Your rooms</h2>
+    <div id="rooms" style="display:grid;gap:8px"><p class="empty">Rooms you join show up here, with who's live right now.</p></div>
+  </div>
+
+  <div class="card" id="bgCard" hidden>
+    <label class="sw"><span><b>Keep playing with the screen off</b><small>Lock your phone or switch apps and the music keeps going. A small notification lets you pause or leave.</small></span><input type="checkbox" id="bg"><i></i></label>
+  </div>
+
+  <div class="card tips">
+    <h2 style="color:var(--text)">Good to know</h2>
+    <p id="screenTip"><b>Keep the screen on</b> while you listen. The music plays while the page is open.</p>
+    <p><b>Want to host?</b> Rooms run on a PC: get Asena Music for Windows at asenatools.com/asena-music.</p>
+    <p id="iosTip" hidden><b>iPhone:</b> tap Share → Add to Home Screen to keep this like an app.</p>
+  </div>
+</div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const load = () => { try { return JSON.parse(localStorage.getItem("am-recent") || "[]"); } catch { return []; } };
+const save = (l) => { try { localStorage.setItem("am-recent", JSON.stringify(l.slice(0, 12))); } catch {} };
+if (/iphone|ipad/i.test(navigator.userAgent) && !navigator.standalone) $("iosTip").hidden = false;
+// inside the Android app: the "keep playing with the screen off" switch
+if (window.AsenaApp && AsenaApp.getBackground) {
+  $("bgCard").hidden = false;
+  const tip = () => { $("screenTip").innerHTML = $("bg").checked ? "<b>Lock your phone any time.</b> The music keeps playing while you're in a room." : "<b>Keep the screen on</b> while you listen, or turn on the switch above."; };
+  try { $("bg").checked = AsenaApp.getBackground(); } catch {}
+  $("bg").onchange = () => { try { AsenaApp.setBackground($("bg").checked); } catch {} tip(); };
+  tip();
+}
+
+$("f").onsubmit = (e) => {
+  e.preventDefault();
+  const v = $("code").value.trim();
+  const link = v.match(/https:\/\/([\w-]+\.trycloudflare\.com|music\.asenatools\.com\/r\/[0-9A-Za-z-]{16,24}|[\w-]+\.sslip\.io\/r\/[0-9A-Za-z-]{16,24})\/?[^\s]*/i);
+  if (link) { location.href = link[0]; return; }
+  const u = (v.match(/[?&]u=([\w.]+)/) || [])[1] || (/^@?[a-z0-9._]{3,20}$/i.test(v) && !/^[0-9A-Z]{4}-/i.test(v) && v.replace(/[^0-9a-z]/gi, "").length !== 16 ? v.replace(/^@/, "") : "");
+  if (u) { location.href = "join.html?u=" + encodeURIComponent(u.toLowerCase()); return; }
+  const c = (v.match(/[?&]c=([\w-]+)/) || [, v])[1].toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/[01IO]/g, "");
+  if (c.length !== 16) { $("err").hidden = false; $("err").textContent = "Type your friend's @username or their ID."; return; }
+  location.href = "join.html?c=" + c;
+};
+
+// live status of rooms you've joined, from Asena's server
+// RELAY_HOST: the second entry is the relay's backup name (keep in step with src/config.js)
+const SERVERS = ["https://music.asenatools.com", "https://187-127-210-187.sslip.io"];
+async function status(r) {
+  for (const s of SERVERS) {
+    try { const res = await fetch(s + "/_s/room/" + encodeURIComponent(r.handle ? "@" + r.handle : r.code), { signal: AbortSignal.timeout(6000) }); if (res.ok) return await res.json(); if (res.status === 404) return null; } catch {}
+  }
+  return null;
+}
+async function render() {
+  const list = load();
+  if (!list.length) return;
+  const colors = ["#a99bff", "#ff8fb1", "#ffd28f", "#8fe3c4", "#8fc7ff"];
+  $("rooms").innerHTML = list.map((r, i) => `<a class="room" href="join.html?${r.handle ? "u=" + encodeURIComponent(r.handle) : "c=" + r.code}" data-code="${esc(r.code)}"><span class="art" style="background-color:${colors[i % 5]}${r.avatar ? `;background-image:url('${esc(r.avatar)}')` : ""}">${r.avatar ? "" : esc((r.name || "?")[0].toUpperCase())}</span><span><b>${esc(r.name || "Friend")}${r.handle ? ` <span style="color:var(--sub);font-weight:500">@${esc(r.handle)}</span>` : ""}</b><span class="st">${esc(r.room || "")}</span></span><em>Checking</em></a>`).join("");
+  await Promise.all(list.map(async (r) => {
+    const el = document.querySelector(`.room[data-code="${r.code}"]`), d = await status(r);
+    if (!el) return;
+    const em = el.querySelector("em");
+    if (d && d.avatar) { const a = el.querySelector(".art"); a.style.backgroundImage = `url("${d.avatar.replace(/"/g, "")}")`; a.textContent = ""; }
+    if (d && d.live) {
+      em.textContent = "Live"; em.className = "on";
+      if (d.song) el.querySelector(".st").textContent = "▶ " + d.song.title;
+    } else em.textContent = "Offline";
+  }));
+}
+render();
+setInterval(render, 60000);
+
+// a quiet wave across the top
+const cv = $("wave"), g = cv.getContext("2d");
+function size() { const d = Math.min(2, devicePixelRatio || 1); cv.width = cv.clientWidth * d; cv.height = cv.clientHeight * d; g.setTransform(d, 0, 0, d, 0, 0); }
+size(); addEventListener("resize", size);
+let t = 0;
+(function draw() {
+  const W = cv.clientWidth, H = cv.clientHeight; g.clearRect(0, 0, W, H); t += .02;
+  const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, "rgba(169,155,255,0)"); gr.addColorStop(.3, "#a99bff"); gr.addColorStop(.75, "#ff8fb1"); gr.addColorStop(1, "rgba(255,143,177,0)");
+  for (let k = 0; k < 2; k++) { g.beginPath(); for (let x = 0; x <= W; x += 3) { const y = H / 2 + Math.sin(x * .025 + t * (2 + k)) * Math.sin(x * .006 + t) * (H / 2.6 - k * 6); x ? g.lineTo(x, y) : g.moveTo(x, y); } g.strokeStyle = gr; g.globalAlpha = k ? .35 : 1; g.lineWidth = k ? 1.2 : 2; g.stroke(); }
+  g.globalAlpha = 1;
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>

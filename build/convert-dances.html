@@ -1,0 +1,81 @@
+<!doctype html>
+<meta charset="utf-8">
+<script type="importmap">{ "imports": { "three": "./three170/package/build/three.module.js", "three/addons/": "./three170/package/examples/jsm/" } }</script>
+<script type="module">
+// Turns Mixamo FBX dances into public/models/dances.json + dances.bin (bone rest pose + clips, 30 fps).
+// Run: electron build/convert-dances.js   (reads DANCE_FILES, writes to public/models)
+import * as THREE from "three";
+import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
+const fs = require("fs"), path = require("path");
+const files = JSON.parse(process.env.DANCE_FILES), out = process.env.DANCE_OUT;
+const report = [];
+const strip = (n) => n.replace(/^mixamorig\d*:?/, ""); // FBXLoader drops the ":" ("mixamorigHips")
+const FPS = 30;
+try {
+  const loader = new FBXLoader();
+  const loaded = files.map((f) => ({ name: path.basename(f, ".fbx"), obj: loader.parse(fs.readFileSync(f).buffer.slice(0), "") }));
+  // the skeleton's rest pose (from the first file), in metres
+  const bones = [];
+  loaded[0].obj.traverse((o) => { if (o.isBone) bones.push(o); });
+  const scale = 0.01; // Mixamo is in centimetres
+  const rest = bones.map((b) => ({ name: strip(b.name), parent: b.parent && b.parent.isBone ? strip(b.parent.name) : null,
+    p: b.position.toArray().map((v) => +(v * scale).toFixed(5)), q: b.quaternion.toArray().map((v) => +v.toFixed(6)) }));
+  const names = rest.map((b) => b.name);
+  const chunks = []; let offset = 0;
+  // rotations as 16-bit numbers (half the size, no visible difference), the hips as 32-bit floats; 4-byte aligned
+  const push = (arr, q) => { const f = q ? Int16Array.from(arr, (v) => Math.round(Math.max(-1, Math.min(1, v)) * 32767)) : new Float32Array(arr);
+    let buf = Buffer.from(f.buffer); if (buf.length % 4) buf = Buffer.concat([buf, Buffer.alloc(4 - (buf.length % 4))]);
+    chunks.push(buf); const o = offset; offset += buf.length; return o; };
+  const clips = [];
+  for (const { name, obj } of loaded) {
+    const clip = obj.animations[0];
+    const dur = clip.duration, n = Math.max(2, Math.round(dur * FPS) + 1);
+    const times = Array.from({ length: n }, (_, i) => Math.min(dur, i / FPS));
+    const tracks = [];
+    // rotations for every bone
+    for (const bn of names) {
+      const tr = clip.tracks.find((t) => strip(t.name.split(".")[0]) === bn && t.name.endsWith(".quaternion"));
+      if (!tr) continue;
+      const it = tr.createInterpolant(), vals = [];
+      let prev = null;
+      for (const t of times) { const v = Array.from(it.evaluate(t)); if (prev && prev[0] * v[0] + prev[1] * v[1] + prev[2] * v[2] + prev[3] * v[3] < 0) v.forEach((x, k) => (v[k] = -x)); vals.push(...v); prev = v; }
+      tracks.push({ bone: bn, kind: "q", vals });
+    }
+    // the hips: up/down and sway stay, travelling is removed so every dancer stays on its spot
+    const hip = clip.tracks.find((t) => strip(t.name.split(".")[0]) === "Hips" && t.name.endsWith(".position"));
+    let travel = 0, moved = false;
+    if (hip) {
+      const it = hip.createInterpolant(), P = times.map((t) => Array.from(it.evaluate(t)).map((v) => v * scale));
+      const first = P[0], last = P[P.length - 1];
+      travel = Math.hypot(last[0] - first[0], last[2] - first[2]);
+      moved = travel > 0.25;
+      // 1) take out straight-line drift (walking), 2) centre on the spot, 3) keep it inside a small box
+      const fixed = P.map((p, i) => { const k = moved ? i / (P.length - 1) : 0; return [p[0] - (last[0] - first[0]) * k, p[1], p[2] - (last[2] - first[2]) * k]; });
+      const mx = fixed.reduce((s, p) => s + p[0], 0) / fixed.length, mz = fixed.reduce((s, p) => s + p[2], 0) / fixed.length;
+      // keep it inside a 70 cm square: shrink the moves that wander further (smoothly, no freezing at the edge)
+      const box = 0.35, reach = Math.max(...fixed.map((p) => Math.max(Math.abs(p[0] - mx), Math.abs(p[2] - mz)))), k = reach > box ? box / reach : 1;
+      tracks.push({ bone: "Hips", kind: "p", vals: fixed.flatMap((p) => [(p[0] - mx) * k, p[1], (p[2] - mz) * k]) });
+    }
+    // a smooth loop: ease the last 0.4 s into the first frame
+    const blendN = Math.min(Math.round(0.4 * FPS), Math.floor(n / 4));
+    for (const tr of tracks) {
+      const w = tr.kind === "q" ? 4 : 3;
+      for (let i = n - blendN; i < n; i++) {
+        const a = (i - (n - blendN)) / (blendN - 1 || 1), s = a * a * (3 - 2 * a);
+        if (tr.kind === "q") {
+          const q1 = new THREE.Quaternion().fromArray(tr.vals, i * 4), q0 = new THREE.Quaternion().fromArray(tr.vals, 0);
+          q1.slerp(q0, s).toArray(tr.vals, i * 4);
+        } else for (let k = 0; k < w; k++) tr.vals[i * w + k] += (tr.vals[k] - tr.vals[i * w + k]) * s;
+      }
+    }
+    clips.push({ name, duration: +dur.toFixed(3), frames: n, fps: FPS, travelled: +travel.toFixed(2), fixedWalk: moved,
+      tracks: tracks.map((t) => ({ bone: t.bone, kind: t.kind, at: push(t.vals, t.kind === "q") })) });
+    report.push(`${name}: ${dur.toFixed(1)}s, ${tracks.length} tracks, moved ${travel.toFixed(2)} m${moved ? " (walk removed)" : ""}`);
+  }
+  fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(path.join(out, "dances.bin"), Buffer.concat(chunks));
+  fs.writeFileSync(path.join(out, "dances.json"), JSON.stringify({ v: 2, quat: "int16", rest, clips }));
+  report.push(`bones: ${names.length}, data: ${(offset / 1024).toFixed(0)} KB`);
+  require("electron").ipcRenderer.send("done", report.join("\n"));
+} catch (e) { require("electron").ipcRenderer.send("done", "ERROR " + e.stack); }
+</script>

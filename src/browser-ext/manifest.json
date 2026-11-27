@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Asena Music Connect",
+  "version": "1.0.0",
+  "description": "Keeps Asena Music's For you in step with what you play on YouTube Music. Reads only your YouTube Music history and liked songs, and only sends them to Asena Music on this PC.",
+  "icons": { "128": "icon.png" },
+  "action": { "default_title": "Asena Music Connect", "default_popup": "popup.html", "default_icon": "icon.png" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["alarms", "storage"],
+  "host_permissions": ["https://music.youtube.com/*", "http://localhost/*", "http://127.0.0.1/*"],
+  "content_scripts": [{ "matches": ["https://music.youtube.com/*"], "js": ["read.js", "content.js"], "run_at": "document_idle" }]
+}

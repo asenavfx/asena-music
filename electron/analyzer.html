@@ -1,0 +1,140 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Asena Music sound analysis</title>
+<script>
+// Hidden window in the desktop app. Listens to the app window's own sound (the song) and turns it into
+// numbers for the visuals: 808/sub level, kick / snare / hi-hat hits, quiet parts, build-ups, drops, and the
+// left/right waveform for the oscilloscope. Only these numbers leave this window, never the sound itself.
+const { ipcRenderer } = require("electron");
+let ctx, anL, anR, anS, stream = null, run = false, raf = 0, peak = 0.05, silentN = 0;
+const N = 2048;
+const fL = new Float32Array(N), fR = new Float32Array(N), spec = new Uint8Array(N / 2), prev = new Float32Array(N / 2);
+const hz = (bin) => (bin * 48000) / N; // ~23 Hz per bin
+const bin = (f) => Math.max(1, Math.round((f * N) / 48000));
+const BANDS = { sub: [20, 60], kick: [60, 150], low: [150, 400], mid: [400, 2000], snare: [1500, 5000], high: [5000, 9000], air: [9000, 16000] };
+const R = Object.fromEntries(Object.entries(BANDS).map(([k, [a, b]]) => [k, [bin(a), bin(b)]]));
+// onset detection per band: spectral flux against its own recent average
+const hist = { kick: [], snare: [], air: [] }, lastHit = { kick: 0, snare: 0, air: 0 };
+const st = { kickHit: 0, snareHit: 0, hatHit: 0, short: 0, long: 0.05, highs: [], snares: [], lowS: 0, lowL: 0.3, bassOutT: 0, tension: 0, drop: 0, build: 0, quiet: 0, lastDrop: 0 };
+
+async function start() {
+  if (run) return; run = true;
+  try {
+    // the app window's sound (main.js hands over that window; nothing else can be picked)
+    // Full-quality stereo, untouched. (By default Chromium treats it like a microphone: mono, with echo
+    // cancellation, noise suppression and auto gain, which makes music sound muffled and broken.)
+    stream = await navigator.mediaDevices.getDisplayMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2, sampleRate: 48000, suppressLocalAudioPlayback: false }, video: { width: 16, height: 16, frameRate: 1 } });
+    stream.getVideoTracks().forEach((t) => t.stop());
+    if (!stream.getAudioTracks().length) throw new Error("no audio");
+    ctx = new AudioContext({ sampleRate: 48000, latencyHint: "balanced" });
+    const src = ctx.createMediaStreamSource(stream), split = ctx.createChannelSplitter(2);
+    src.connect(split);
+    anL = ctx.createAnalyser(); anR = ctx.createAnalyser(); anS = ctx.createAnalyser();
+    for (const a of [anL, anR, anS]) { a.fftSize = N; a.smoothingTimeConstant = 0; }
+    anS.smoothingTimeConstant = 0.35;
+    split.connect(anL, 0); split.connect(anR, 1); src.connect(anS);
+    // Capturing the window's sound takes it away from the speakers, so play it straight back out from here.
+    // (The player's own volume and mute already happened before the capture.)
+    buildFx(src);
+    const a = stream.getAudioTracks()[0].getSettings();
+    ipcRenderer.send("am-audio-state", { live: true, channels: a.channelCount, rate: a.sampleRate, processed: !!(a.echoCancellation || a.noiseSuppression || a.autoGainControl) });
+    let last = performance.now();
+    const tick = () => { if (!run) return; raf = setTimeout(tick, 22); const now = performance.now(); frame(now, (now - last) / 1000); last = now; };
+    tick();
+  } catch (e) { stop(); ipcRenderer.send("am-audio-state", { live: false, error: String(e && e.message || e) }); }
+}
+function stop() { fxNodes = null; run = false; clearTimeout(raf); try { stream && stream.getTracks().forEach((t) => t.stop()); } catch {} stream = null; try { ctx && ctx.close(); } catch {} ctx = null; }
+// the room's sound effects
+let fxNodes = null, fxVals = { bass: 0, mid: 0, treble: 0, reverb: 0 };
+function impulse(c, secs) {
+  const len = Math.round(c.sampleRate * secs), b = c.createBuffer(2, len, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+  return b;
+}
+function buildFx(src) {
+  const bass = ctx.createBiquadFilter(); bass.type = "lowshelf"; bass.frequency.value = 110;
+  const mid = ctx.createBiquadFilter(); mid.type = "peaking"; mid.frequency.value = 1000; mid.Q.value = 0.8;
+  const treble = ctx.createBiquadFilter(); treble.type = "highshelf"; treble.frequency.value = 6500;
+  const dry = ctx.createGain(), wet = ctx.createGain(), verb = ctx.createConvolver(), out = ctx.createDynamicsCompressor();
+  out.threshold.value = -3; out.ratio.value = 6; // boosted bass shouldn't clip
+  verb.buffer = impulse(ctx, 3.2);
+  const head = ctx.createGain(); // headroom: a big boost turns the whole thing down a bit so it doesn't distort
+  src.connect(head).connect(bass).connect(mid).connect(treble);
+  treble.connect(dry).connect(out); treble.connect(verb).connect(wet).connect(out);
+  out.connect(ctx.destination);
+  fxNodes = { head, bass, mid, treble, dry, wet };
+  setFx(fxVals);
+}
+function setFx(v) {
+  fxVals = { ...fxVals, ...v };
+  if (!fxNodes || !ctx) return;
+  const t = ctx.currentTime + 0.05, r = fxVals.reverb / 100;
+  fxNodes.bass.gain.linearRampToValueAtTime(fxVals.bass, t); fxNodes.mid.gain.linearRampToValueAtTime(fxVals.mid, t); fxNodes.treble.gain.linearRampToValueAtTime(fxVals.treble, t);
+  fxNodes.head.gain.linearRampToValueAtTime(Math.pow(10, -Math.max(0, fxVals.bass, fxVals.mid, fxVals.treble) * 0.6 / 20), t);
+  fxNodes.wet.gain.linearRampToValueAtTime(r * 0.9, t); fxNodes.dry.gain.linearRampToValueAtTime(1 - r * 0.35, t);
+}
+ipcRenderer.on("fx", (_e, v) => setFx(v || {}));
+ipcRenderer.on("start", start);
+ipcRenderer.on("stop", stop);
+
+const avg = (a, b) => { let s = 0; for (let i = a; i < b; i++) s += spec[i]; return s / ((b - a) * 255); };
+function onset(name, flux, now, gap) {
+  const h = hist[name]; h.push(flux); if (h.length > 45) h.shift();
+  const m = h.reduce((x, y) => x + y, 0) / h.length, sd = Math.sqrt(h.reduce((x, y) => x + (y - m) * (y - m), 0) / h.length);
+  if (flux > m + 1.6 * sd && flux > 0.015 && now - lastHit[name] > gap) { lastHit[name] = now; return true; }
+  return false;
+}
+function frame(now, dt) {
+  anS.getByteFrequencyData(spec);
+  anL.getFloatTimeDomainData(fL); anR.getFloatTimeDomainData(fR);
+  // band levels
+  const lv = {}; for (const k in R) lv[k] = avg(R[k][0], R[k][1]);
+  // flux (how much each band jumped since the last frame)
+  const flux = { kick: 0, snare: 0, air: 0 };
+  for (let i = 1; i < N / 2; i++) {
+    const v = spec[i] / 255, d = Math.max(0, v - prev[i]); prev[i] = v;
+    if (i >= R.sub[0] && i < R.kick[1]) flux.kick += d; else if (i >= R.snare[0] && i < R.snare[1]) flux.snare += d; else if (i >= R.air[0] && i < R.air[1]) flux.air += d;
+  }
+  flux.kick /= R.kick[1] - R.sub[0]; flux.snare /= R.snare[1] - R.snare[0]; flux.air /= R.air[1] - R.air[0];
+  const decay = (v, s) => v * Math.exp(-dt / s);
+  st.kickHit = onset("kick", flux.kick, now, 110) ? 1 : decay(st.kickHit, 0.14);
+  st.snareHit = onset("snare", flux.snare, now, 100) ? 1 : decay(st.snareHit, 0.12);
+  st.hatHit = onset("air", flux.air, now, 55) ? 1 : decay(st.hatHit, 0.07);
+  // loudness now vs the last ~8 seconds
+  let rms = 0; for (let i = 0; i < N; i++) rms += fL[i] * fL[i] + fR[i] * fR[i]; rms = Math.sqrt(rms / (2 * N));
+  // auto gain: follow the loudest part of the last ~10 s, so a low player volume still drives the visuals
+  peak = Math.max(rms, peak * Math.exp(-dt / 10), 0.004); const gain = Math.min(12, 0.3 / peak);
+  if (rms < 0.0015) { st.short *= 0.9; if (++silentN % 12) return; ipcRenderer.send("am-audio", { live: true, silent: true, level: 0, sub: 0, kick: 0, low: 0, mid: 0, high: 0, air: 0, kickHit: 0, snareHit: 0, hatHit: 0, quiet: 1, build: 0, drop: 0, wl: new Int8Array(128), wr: new Int8Array(128), bands: new Uint8Array(48) }); return; }
+  rms *= gain;
+  st.short += (rms - st.short) * Math.min(1, dt / 0.3);
+  st.long += (rms - st.long) * Math.min(1, dt / 8);
+  st.quiet += ((st.short < st.long * 0.55 && st.long > 0.01 ? 1 : 0) - st.quiet) * Math.min(1, dt / 0.6);
+  // the low end (808s and kicks), now vs the last ~10 s
+  const low = lv.sub + lv.kick;
+  st.lowS += (low - st.lowS) * Math.min(1, dt / 0.25);
+  st.lowL += (low - st.lowL) * Math.min(1, dt / 10);
+  // how long the bass has been pulled out (the classic set-up before a drop)
+  st.bassOutT = st.lowS < st.lowL * 0.45 ? st.bassOutT + dt : Math.max(0, st.bassOutT - dt * 0.5);
+  // build-up: the highs climbing over ~4 s and/or snare hits getting faster (a snare roll)
+  if (st.snareHit === 1) st.snares.push(now);
+  while (st.snares.length && now - st.snares[0] > 6000) st.snares.shift();
+  const r2 = st.snares.filter((t) => now - t < 2000).length / 2, r6 = st.snares.length / 6;
+  st.highs.push(lv.high + lv.air); if (st.highs.length > 180) st.highs.shift();
+  const slope = (a) => { const n = a.length; if (n < 60) return 0; let sx = 0, sy = 0, sxy = 0, sxx = 0; for (let i = 0; i < n; i++) { sx += i; sy += a[i]; sxy += i * a[i]; sxx += i * i; } return (n * sxy - sx * sy) / (n * sxx - sx * sx || 1); };
+  const rising = slope(st.highs) * 180, roll = r2 >= 3 && r2 > r6 * 1.4;
+  const building = (rising > 0.12 || roll) && (st.bassOutT > 0.8 || st.quiet > 0.4 || (rising > 0.12 && roll));
+  st.build += ((building ? Math.min(1, 0.45 + rising * 2 + (roll ? 0.25 : 0)) : 0) - st.build) * Math.min(1, dt / (building ? 1.2 : 0.7));
+  // tension: a quiet part, the bass gone for 2 s+, or a build-up. It's remembered for 3 s after it ends.
+  st.tension = Math.max(st.tension - dt / 3, st.bassOutT > 2 || st.quiet > 0.6 || st.build > 0.4 ? 1 : 0);
+  // the drop: right after tension, the low end slams back in and it's loud again
+  if (st.tension > 0 && st.bassOutT < 0.6 && low > 0.3 && st.lowS > st.lowL * 0.95 && st.short > st.long * 0.85 && now - st.lastDrop > 10000) { st.drop = 1; st.lastDrop = now; st.build = 0; st.tension = 0; }
+  st.drop = decay(st.drop, 1.6);
+  // a small waveform for the oscilloscope (128 points per side) and 48 log-spaced spectrum bands
+  const W = 128, wl = new Int8Array(W), wr = new Int8Array(W), step = Math.floor(N / W);
+  for (let i = 0; i < W; i++) { wl[i] = Math.max(-127, Math.min(127, fL[i * step] * 127 * gain * 1.6)); wr[i] = Math.max(-127, Math.min(127, fR[i * step] * 127 * gain * 1.6)); }
+  const B = 48, bands = new Uint8Array(B);
+  for (let b = 0; b < B; b++) { const a = bin(30 * Math.pow(16000 / 30, b / B)), z = Math.max(a + 1, bin(30 * Math.pow(16000 / 30, (b + 1) / B))); bands[b] = Math.round(avg(a, z) * 255); }
+  ipcRenderer.send("am-audio", { live: true, sub: lv.sub, kick: lv.kick, low: lv.low, mid: lv.mid, high: lv.high, air: lv.air, level: Math.min(1, st.short * 4),
+    kickHit: st.kickHit, snareHit: st.snareHit, hatHit: st.hatHit, quiet: st.quiet, build: st.build, drop: st.drop, wl, wr, bands });
+}
+</script>

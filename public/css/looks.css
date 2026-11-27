@@ -1,0 +1,116 @@
+/* ================================================================
+   Asena Music · looks
+   Every colour, font and shape comes from these tokens.
+   ================================================================ */
+@import url("/fonts/fonts.css");
+
+:root {
+  --ease: cubic-bezier(.22, .8, .24, 1);
+  --t-s: 160ms; --t-m: 320ms; --t-l: 520ms;
+  --song: #ece8df;            /* set from the artwork */
+  --song-ink: #0b0b0a;        /* readable text on --song */
+  --rail: 84px; --chat: 340px; --bar: 88px;
+}
+
+/* ---------- Chalk (default) ---------- */
+:root, [data-look="chalk"] {
+  --bg: #0b0b0a; --board: #131312; --board-2: #1b1b19; --board-3: #242421;
+  --ink: #ece8df; --muted: #8f8b82; --faint: #5d5a54;
+  --line: rgba(236, 232, 223, .11); --line-2: rgba(236, 232, 223, .22);
+  --accent: var(--song); --on-accent: var(--song-ink);
+  --accent-2: var(--song);
+  --danger: #ff6b5e; --ok: #9ee6a8;
+  --r: 6px; --r-lg: 10px; --r-pill: 999px;
+  --font: "Schibsted Grotesk", "Segoe UI", system-ui, sans-serif;
+  --display: "Schibsted Grotesk", "Segoe UI", system-ui, sans-serif;
+  --display-weight: 800; --display-track: -.035em;
+  --caps: none; --ui-track: 0;
+  --panel-bg: var(--board); --panel-border: var(--line); --panel-shadow: none; --panel-blur: none;
+  --input-bg: #0f0f0e; --input-ink: var(--ink);
+  --scrim: rgba(11, 11, 10, .72);
+  color-scheme: dark;
+}
+
+/* ---------- Aurora (Asena Mask classic) ---------- */
+[data-look="aurora"] {
+  --bg: #040308; --board: rgba(255, 255, 255, .04); --board-2: rgba(255, 255, 255, .07); --board-3: rgba(255, 255, 255, .11);
+  --ink: #f3eeff; --muted: #a89fc4; --faint: #6b6385;
+  --line: rgba(255, 255, 255, .09); --line-2: rgba(255, 255, 255, .18);
+  --accent: var(--a1, #8b5cf6); --accent-2: var(--a2, #d946ef); --on-accent: #fff;
+  --r: 10px; --r-lg: 18px;
+  --display: "Schibsted Grotesk", system-ui, sans-serif; --display-weight: 800; --display-track: -.03em;
+  --panel-bg: rgba(14, 11, 22, .72); --panel-border: rgba(255, 255, 255, .09);
+  --panel-shadow: 0 30px 80px -30px rgba(0, 0, 0, .7); --panel-blur: blur(22px) saturate(140%);
+  --input-bg: rgba(0, 0, 0, .35);
+  --scrim: rgba(4, 3, 8, .7);
+}
+
+/* ---------- Frutiger Aero ---------- */
+[data-look="aero"] {
+  --bg: #0a60a8; --board: rgba(255, 255, 255, .13); --board-2: rgba(255, 255, 255, .2); --board-3: rgba(255, 255, 255, .3);
+  --ink: #ffffff; --muted: #cfeaff; --faint: #8fc4ea;
+  --line: rgba(255, 255, 255, .35); --line-2: rgba(255, 255, 255, .7);
+  --accent: #2496ec; --accent-2: #60d6ff; --on-accent: #fff;
+  --r: 12px; --r-lg: 18px;
+  --font: "Segoe UI", "Schibsted Grotesk", system-ui, sans-serif;
+  --display: "Segoe UI Light", "Segoe UI", system-ui, sans-serif; --display-weight: 300; --display-track: -.01em;
+  --panel-bg: linear-gradient(180deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, .08) 48%, rgba(255, 255, 255, .04) 52%, rgba(255, 255, 255, .12));
+  --panel-border: rgba(255, 255, 255, .7);
+  --panel-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 20px 50px -20px rgba(0, 30, 70, .6); --panel-blur: blur(14px) saturate(150%);
+  --input-bg: linear-gradient(180deg, #fff, #e6f3ff); --input-ink: #14324f;
+  --scrim: rgba(0, 28, 70, .55);
+}
+
+/* ---------- Retro (console menus) ---------- */
+[data-look="retro"] {
+  --bg: #02030e; --board: rgba(255, 255, 255, .035); --board-2: rgba(255, 255, 255, .07); --board-3: rgba(255, 255, 255, .12);
+  --ink: #f6f8ff; --muted: #a0aed6; --faint: #5d6890;
+  --line: rgba(255, 255, 255, .28); --line-2: rgba(255, 255, 255, .8);
+  --accent: #96acff; --accent-2: #ffffff; --on-accent: #02030e;
+  --r: 0px; --r-lg: 0px;
+  --font: "Barlow Semi Condensed", "Bahnschrift", "Segoe UI", sans-serif;
+  --display: "Barlow Semi Condensed", "Bahnschrift", sans-serif; --display-weight: 500; --display-track: .06em;
+  --caps: uppercase; --ui-track: .07em;
+  --panel-bg: rgba(8, 12, 34, .82); --panel-border: rgba(255, 255, 255, .45);
+  --input-bg: rgba(255, 255, 255, .06);
+  --scrim: rgba(0, 0, 10, .75);
+}
+
+/* ---------- Studio (editor grey) ---------- */
+[data-look="studio"] {
+  --bg: #181818; --board: #222222; --board-2: #2a2a2a; --board-3: #333333;
+  --ink: #dcdcdc; --muted: #939393; --faint: #626262;
+  --line: #0e0e0e; --line-2: #3a3a3a;
+  --accent: #2884e8; --accent-2: #5ca8ff; --on-accent: #fff;
+  --r: 3px; --r-lg: 4px;
+  --font: "Segoe UI", "Schibsted Grotesk", system-ui, sans-serif;
+  --display: "Segoe UI", system-ui, sans-serif; --display-weight: 600; --display-track: -.01em;
+  --panel-bg: #222; --panel-border: #0e0e0e;
+  --input-bg: #181818;
+  --scrim: rgba(0, 0, 0, .7);
+}
+
+/* ---------- Daylight (paper chalk) ---------- */
+[data-look="daylight"] {
+  --bg: #f1eee6; --board: #faf8f3; --board-2: #ede9df; --board-3: #e2ddd1;
+  --ink: #1b1a17; --muted: #67635a; --faint: #a39e92;
+  --line: rgba(27, 26, 23, .12); --line-2: rgba(27, 26, 23, .3);
+  --accent: var(--song-deep, #1b1a17); --accent-2: var(--song-deep, #1b1a17); --on-accent: #faf8f3;
+  --r: 6px; --r-lg: 10px;
+  --panel-bg: #faf8f3; --panel-border: rgba(27, 26, 23, .1);
+  --input-bg: #fff;
+  --scrim: rgba(241, 238, 230, .8);
+  color-scheme: light;
+}
+
+/* ---------- headline font (per person, overrides the look) ---------- */
+html[data-font="grotesk"] { --display: "Schibsted Grotesk", system-ui, sans-serif; --display-weight: 800; --display-track: -.035em; }
+html[data-font="wide"] { --display: "Unbounded", "Schibsted Grotesk", sans-serif; --display-weight: 700; --display-track: -.025em; }
+html[data-font="serif"] { --display: "Instrument Serif", Georgia, serif; --display-weight: 400; --display-track: -.01em; }
+html[data-font="chalk"] { --display: "Fredericka the Great", serif; --display-weight: 400; --display-track: 0; }
+html[data-font="condensed"] { --display: "Barlow Semi Condensed", sans-serif; --display-weight: 600; --display-track: .02em; }
+
+/* ---------- size ---------- */
+html { font-size: 15px; }
+html[data-size="s"] { font-size: 13.5px; --rail: 72px; --chat: 300px; --bar: 76px; }
+html[data-size="l"] { font-size: 17px; --rail: 92px; --chat: 380px; --bar: 98px; }

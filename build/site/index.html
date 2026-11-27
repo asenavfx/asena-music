@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Asena Music - listen together, free</title>
+<meta name="description" content="Asena Music is a free app for listening with friends. Same song, same second, on PC or phone. YouTube, Spotify playlists and SoundCloud, chat, lyrics and more.">
+<meta name="theme-color" content="#0a0a0c">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="icon" href="icon.png" type="image/png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta property="og:title" content="Asena Music">
+<meta property="og:description" content="Listen together with your friends. Same song, same second. Free.">
+<meta property="og:image" content="https://asenatools.com/asena-music/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0a0c; --card:#121217; --card2:#17171e; --line:#23232b; --line2:#34343f;
+  --text:#f5f5f7; --sub:#9c9ca8; --accent:#a99bff; --accent2:#7c6cf5; --hot:#ff8fb1;
+  --display:"Bricolage Grotesque",system-ui,sans-serif; --body:"Hanken Grotesk",system-ui,sans-serif;
+  --pad:clamp(16px,4vw,56px); --ease:cubic-bezier(.2,.75,.2,1);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;scroll-padding-top:90px}
+body{margin:0;background:var(--bg);color:var(--text);font:400 17px/1.6 var(--body);overflow-x:hidden}
+img,svg,canvas{max-width:100%}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+h1,h2,h3{font-family:var(--display);margin:0;font-weight:700}
+h1{font-size:clamp(42px,6.2vw,92px);line-height:.95;letter-spacing:-.035em;font-weight:800}
+h2{font-size:clamp(32px,4.2vw,58px);line-height:1.02;letter-spacing:-.03em}
+h3{font-size:clamp(19px,1.7vw,23px);line-height:1.2;letter-spacing:-.01em}
+p{margin:0}
+.sub{color:var(--sub)}
+.grad{background:linear-gradient(92deg,#fff 10%,var(--accent) 55%,var(--hot));-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* ---------- nav ---------- */
+.nav{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:18px;padding:12px var(--pad);background:rgba(10,10,12,.72);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid rgba(52,52,63,.5)}
+.switch{display:flex;gap:4px;padding:4px;border:1px solid var(--line2);border-radius:16px;background:rgba(19,19,24,.8)}
+.switch a{display:flex;align-items:center;gap:9px;padding:6px 13px 6px 7px;border-radius:12px;text-decoration:none;font:700 15.5px var(--display);color:var(--sub);white-space:nowrap;transition:color .2s,background .25s}
+.switch a img,.switch a svg{width:28px;height:28px;border-radius:8px;display:block}
+.switch a.home{padding:6px 7px}
+.switch a:hover{color:var(--text)}
+.switch a.on{background:#fff;color:#0a0a0c}
+.tabs{display:flex;gap:2px;margin:0 auto;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs a{padding:8px 13px;text-decoration:none;color:var(--sub);font-weight:500;font-size:15.5px;border-radius:999px;white-space:nowrap;transition:color .2s,background .2s}
+.tabs a:hover,.tabs a.on{color:var(--text);background:rgba(255,255,255,.06)}
+.pill{padding:9px 18px;border-radius:999px;background:#fff;color:#0a0a0c;text-decoration:none;font-weight:700;font-size:15px;white-space:nowrap;transition:transform .25s var(--ease),box-shadow .25s}
+.pill:hover{transform:translateY(-2px);box-shadow:0 8px 24px -8px rgba(169,155,255,.8)}
+
+/* ---------- buttons ---------- */
+.btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:14px 24px;border-radius:14px;font-weight:700;font-size:16.5px;text-decoration:none;border:1px solid var(--line2);color:var(--text);background:rgba(255,255,255,.03);cursor:pointer;font-family:inherit;transition:transform .3s var(--ease),border-color .25s,background .25s,box-shadow .3s}
+.btn svg{width:19px;height:19px;flex:none}
+.btn:hover{border-color:#fff;background:rgba(255,255,255,.08);transform:translateY(-2px)}
+.btn:active{transform:scale(.97)}
+.btn.primary{border:0;background:#fff;color:#0a0a0c;box-shadow:0 14px 40px -16px rgba(169,155,255,.9)}
+.btn.primary::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(169,155,255,.55) 50%,transparent 65%);transform:translateX(-120%)}
+.btn.primary:hover::after{transform:translateX(120%);transition:transform .8s var(--ease)}
+.btn small{font-weight:500;opacity:.6;font-size:13.5px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
+.fine{color:var(--sub);font-size:14px;margin-top:16px}
+
+main{max-width:1240px;margin:0 auto;padding:0 var(--pad)}
+section{padding:clamp(60px,9vw,120px) 0 0}
+.kicker{display:inline-flex;align-items:center;gap:9px;padding:6px 14px;border:1px solid var(--line2);border-radius:999px;font-size:14px;color:var(--sub);background:rgba(19,19,24,.7);margin-bottom:22px}
+.live{width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 10px #4ade80;animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.head{max-width:760px;margin-bottom:44px}
+.head p{color:var(--sub);font-size:clamp(17px,1.4vw,19px);margin-top:16px}
+
+/* ---------- hero ---------- */
+.hero{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,60px);align-items:center;padding-top:clamp(36px,6vw,80px)}
+.hero .lead{color:var(--sub);font-size:clamp(18px,1.5vw,21px);max-width:31em;margin-top:24px}
+.hero h1 .ln{display:block;overflow:hidden;padding-bottom:.06em}
+.hero h1 .ln i{display:inline-block;font-style:normal;animation:rise 1s var(--ease) both;animation-delay:var(--d)}
+@keyframes rise{from{transform:translateY(105%)}to{transform:none}}
+.fade{animation:fade 1s var(--ease) both;animation-delay:var(--d,.35s)}
+@keyframes fade{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+.deck{position:relative;aspect-ratio:1;max-width:560px;width:100%;margin:0 auto;perspective:1100px;touch-action:none;user-select:none;-webkit-user-select:none}
+.deck .glow{position:absolute;inset:8%;border-radius:50%;background:radial-gradient(circle,rgba(169,155,255,.35),rgba(255,143,177,.12) 45%,transparent 70%);filter:blur(30px);transform:scale(calc(.9 + var(--lvl,0)*.35));transition:transform .08s}
+.tilt{position:absolute;inset:6%;transform-style:preserve-3d;transform:rotateX(var(--rx,18deg)) rotateY(var(--ry,-14deg));transition:transform .5s var(--ease)}
+.disc{position:absolute;inset:0;border-radius:50%;cursor:grab;
+  background:
+    radial-gradient(circle at 50% 50%,transparent 0 17%,#0d0d10 17.4% 18.2%,transparent 18.6%),
+    repeating-radial-gradient(circle at 50% 50%,#111115 0 2px,#16161b 2px 3px,#0f0f13 3px 5px),
+    #101014;
+  box-shadow:0 40px 80px -20px rgba(0,0,0,.9),0 0 0 1px #2a2a33 inset,0 0 0 10px #0c0c0f inset}
+.disc:active{cursor:grabbing}
+.disc::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from var(--sheen,0deg),transparent 0 8%,rgba(255,255,255,.13) 12%,transparent 18% 50%,rgba(169,155,255,.16) 58%,transparent 64%);mix-blend-mode:screen}
+.label{position:absolute;inset:32%;border-radius:50%;background:radial-gradient(circle,#0a0a0c 0 7%,transparent 7.5%),linear-gradient(135deg,#1c1830,#0d0c14);display:grid;place-items:center;box-shadow:0 0 0 2px rgba(169,155,255,.35)}
+.label img{width:62%;filter:drop-shadow(0 4px 12px rgba(0,0,0,.5))}
+.label span{position:absolute;bottom:13%;font:700 9px/1 var(--display);letter-spacing:.2em;color:var(--accent);opacity:.8}
+.arm{position:absolute;right:-1%;top:-2%;width:30%;height:60%;transform-origin:78% 12%;transform:rotate(var(--arm,-24deg));transition:transform .9s var(--ease);pointer-events:none;filter:drop-shadow(0 18px 18px rgba(0,0,0,.6))}
+.hint{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:9px 16px;border-radius:999px;border:1px solid var(--line2);background:rgba(18,18,23,.85);backdrop-filter:blur(8px);font-size:14px;color:var(--sub);white-space:nowrap;cursor:pointer;font-family:inherit}
+.hint b{color:var(--text)}
+.hint .pp{width:26px;height:26px;border-radius:50%;background:#fff;color:#0a0a0c;display:grid;place-items:center}
+.hint .pp svg{width:12px;height:12px}
+
+.scope{display:block;width:100%;height:120px;margin-top:clamp(30px,5vw,60px);opacity:.95}
+
+/* ---------- marquee ---------- */
+.marquee{overflow:hidden;border-block:1px solid var(--line);margin-top:10px;padding:16px 0;mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+.marquee div{display:flex;gap:44px;width:max-content;animation:slide 40s linear infinite;font:700 clamp(20px,2.2vw,30px) var(--display);letter-spacing:-.01em;color:#3a3a46}
+.marquee span:nth-child(3n+1){color:var(--text)}
+@keyframes slide{to{transform:translateX(-50%)}}
+
+/* ---------- sync demo ---------- */
+.sync{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(24px,4vw,60px);align-items:center}
+.screens{position:relative;height:420px}
+.scr{position:absolute;border-radius:22px;border:1px solid var(--line2);background:linear-gradient(180deg,#17171e,#101015);box-shadow:0 30px 70px -30px #000;padding:18px;display:flex;flex-direction:column;gap:12px}
+.scr.pc{left:0;top:20px;width:76%;height:300px}
+.scr.ph{right:0;bottom:0;width:38%;height:340px;border-radius:30px;padding:16px 14px}
+.scr .who{display:flex;align-items:center;gap:9px;font-size:13.5px;color:var(--sub)}
+.av{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 12px var(--display);color:#0a0a0c}
+.scr .art{flex:1;min-height:0;border-radius:14px;background:conic-gradient(from 210deg at 30% 30%,#a99bff,#ff8fb1,#ffd28f,#7c6cf5,#a99bff);position:relative;overflow:hidden}
+.scr .art::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 70% 80%,rgba(10,10,12,.0),rgba(10,10,12,.55))}
+.scr .art i{position:absolute;left:50%;top:50%;width:36%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%) scale(calc(1 + var(--beat,0)*.08));background:rgba(255,255,255,.18);backdrop-filter:blur(6px);transition:transform .1s}
+.scr b{font:700 16px var(--display)}
+.bar{height:5px;border-radius:5px;background:#26262f;overflow:hidden}
+.bar i{display:block;height:100%;width:var(--p,0%);background:linear-gradient(90deg,var(--accent),var(--hot));border-radius:5px}
+.times{display:flex;justify-content:space-between;font-size:12.5px;color:var(--sub);font-variant-numeric:tabular-nums}
+.same{position:absolute;left:62%;top:46%;transform:translate(-50%,-50%);padding:8px 14px;border-radius:999px;background:#fff;color:#0a0a0c;font:700 13.5px var(--display);box-shadow:0 10px 30px -8px rgba(169,155,255,.9);z-index:2;white-space:nowrap}
+.points{display:grid;gap:22px;margin-top:30px}
+.points div{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:start}
+.points .ic{width:44px;height:44px;border-radius:12px;border:1px solid var(--line2);display:grid;place-items:center;background:var(--card)}
+.points .ic svg{width:21px;height:21px;color:var(--accent)}
+.points p{color:var(--sub);font-size:16px;margin-top:4px}
+
+/* ---------- features ---------- */
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
+.card{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:22px;background:var(--card);padding:24px;grid-column:span 2;min-height:250px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;transition:border-color .3s,transform .4s var(--ease)}
+.card:hover{border-color:var(--line2);transform:translateY(-3px)}
+.card.wide{grid-column:span 3}
+.card p{color:var(--sub);font-size:15.5px}
+.card .vis{flex:1;display:grid;place-items:center;margin-bottom:12px;min-height:110px}
+.card::before{content:"";position:absolute;inset:-1px;border-radius:inherit;background:radial-gradient(400px circle at var(--mx,50%) var(--my,0%),rgba(169,155,255,.13),transparent 50%);opacity:0;transition:opacity .3s;pointer-events:none}
+.card:hover::before{opacity:1}
+.eq{display:flex;gap:6px;align-items:flex-end;height:90px}
+.eq i{width:10px;border-radius:5px;background:linear-gradient(180deg,var(--accent),var(--accent2));animation:eq 1.1s ease-in-out infinite alternate;animation-delay:calc(var(--i)*-.17s)}
+@keyframes eq{0%{height:14%}100%{height:100%}}
+.srcs{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.srcs span{padding:9px 14px;border-radius:12px;border:1px solid var(--line2);font-weight:700;font-size:14.5px;background:var(--card2)}
+.lyr{display:grid;gap:6px;text-align:center;font:700 17px var(--display);height:100px;overflow:hidden;mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+.lyr div{transition:transform .6s var(--ease)}
+.lyr div p{height:30px;line-height:30px;color:#4a4a58;transition:color .4s}
+.lyr div p.on{color:#fff}
+.bub{display:grid;gap:8px;width:100%;max-width:260px}
+.bub span{justify-self:start;padding:8px 13px;border-radius:16px 16px 16px 4px;background:var(--card2);border:1px solid var(--line2);font-size:14.5px}
+.bub span.me{justify-self:end;border-radius:16px 16px 4px 16px;background:var(--accent);color:#0a0a0c;border:0;font-weight:500}
+.ppl{display:flex}
+.ppl .av{width:48px;height:48px;font-size:18px;border:3px solid var(--card);margin-left:-12px}
+.ppl .av:first-child{margin:0}
+.wrap-n{font:800 64px/1 var(--display);letter-spacing:-.04em}
+.wrap-n small{display:block;font:500 14px var(--body);color:var(--sub);letter-spacing:0;margin-top:6px;text-align:center}
+
+/* ---------- compare ---------- */
+.cmp{border:1px solid var(--line);border-radius:22px;overflow:hidden;background:var(--card)}
+.cmp table{width:100%;border-collapse:collapse}
+.cmp th,.cmp td{padding:16px 22px;text-align:left;border-bottom:1px solid var(--line);font-size:16px}
+.cmp tr:last-child td{border-bottom:0}
+.cmp th{font:700 15px var(--display);color:var(--sub);background:#0f0f13}
+.cmp th:nth-child(2){color:#fff}
+.cmp td:nth-child(2){background:rgba(169,155,255,.06)}
+.yes,.no{display:inline-flex;align-items:center;gap:8px;font-weight:500}
+.yes::before,.no::before{content:"";width:20px;height:20px;border-radius:50%;flex:none}
+.yes::before{background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 10.5l2.6 2.6L14 7.5' fill='none' stroke='%230a0a0c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100%}
+.no{color:var(--sub)}
+.no::before{border:1.5px solid var(--line2)}
+
+/* ---------- phone ---------- */
+.phone{display:grid;grid-template-columns:.85fr 1.15fr;gap:clamp(30px,5vw,80px);align-items:center}
+.mock{position:relative;width:min(300px,80%);aspect-ratio:9/19;margin:0 auto;border-radius:46px;border:10px solid #1d1d24;background:#0c0c10;box-shadow:0 0 0 1px #34343f,0 50px 90px -30px #000,0 0 120px -30px rgba(169,155,255,.45);overflow:hidden;padding:44px 16px 18px;display:flex;flex-direction:column;gap:14px;transform:rotate(-3deg)}
+.mock::before{content:"";position:absolute;top:12px;left:50%;width:84px;height:22px;border-radius:20px;background:#000;transform:translateX(-50%)}
+.mock .art{aspect-ratio:1;border-radius:18px;background:conic-gradient(from 30deg at 60% 40%,#ff8fb1,#a99bff,#7c6cf5,#ffd28f,#ff8fb1);display:grid;place-items:center}
+.mock .art img{width:42%;opacity:.95}
+.mock b{font:700 19px var(--display)}
+.mock .ctl{display:flex;justify-content:center;gap:22px;align-items:center;margin-top:auto}
+.mock .ctl span{width:30px;height:30px;border-radius:50%;border:1.5px solid var(--line2)}
+.mock .ctl span.big{width:56px;height:56px;background:#fff;border:0}
+.mock .row{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--sub)}
+.get{display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:center;margin-top:30px;padding:22px;border:1px solid var(--line);border-radius:22px;background:var(--card)}
+.qr{width:136px;height:136px;padding:10px;border-radius:14px;background:#fff}
+.qr svg{display:block;width:100%;height:100%}
+.get h3{margin-bottom:6px}
+.get .cta{margin-top:16px}
+.ios{margin-top:14px;padding:16px 20px;border-radius:16px;border:1px dashed var(--line2);color:var(--sub);font-size:15.5px}
+.ios b{color:var(--text)}
+
+/* ---------- download ---------- */
+.dl{position:relative;overflow:hidden;border-radius:30px;border:1px solid var(--line2);padding:clamp(28px,5vw,64px);background:radial-gradient(900px 400px at 85% -10%,rgba(169,155,255,.22),transparent 60%),radial-gradient(600px 300px at 0% 110%,rgba(255,143,177,.12),transparent 60%),var(--card)}
+.dl-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:40px;align-items:center}
+.files{display:grid;gap:10px}
+.file{display:grid;grid-template-columns:44px 1fr auto;gap:14px;align-items:center;padding:14px 16px;border-radius:16px;border:1px solid var(--line2);background:rgba(10,10,12,.5);text-decoration:none;transition:border-color .25s,transform .3s var(--ease),background .25s}
+.file:hover{border-color:#fff;transform:translateX(4px);background:rgba(255,255,255,.04)}
+.file .ic{width:44px;height:44px;border-radius:12px;background:#fff;color:#0a0a0c;display:grid;place-items:center}
+.file .ic svg{width:21px;height:21px}
+.file b{display:block;font-size:16px}
+.file span{color:var(--sub);font-size:13.5px}
+.file em{font-style:normal;color:var(--sub);font-size:13.5px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:22px}
+.steps div{padding:18px;border-radius:18px;border:1px solid var(--line);background:rgba(10,10,12,.4)}
+.steps div>b{display:block;font:700 15px var(--display);color:var(--accent);margin-bottom:6px}
+.steps p{color:var(--sub);font-size:15px}
+
+.join{display:grid;grid-template-columns:1fr 1fr;gap:30px;align-items:center;margin-top:14px;padding:clamp(22px,4vw,40px);border-radius:26px;border:1px solid var(--line);background:var(--card)}
+.join form{display:flex;gap:10px;flex-wrap:wrap}
+.join input{flex:1;min-width:200px;height:54px;border-radius:14px;border:1px solid var(--line2);background:var(--bg);color:var(--text);padding:0 18px;font:500 17px var(--body);letter-spacing:.02em}
+.join input::placeholder{letter-spacing:.04em;color:#55555f}
+.join input:focus{outline:none;border-color:var(--accent)}
+
+/* ---------- faq ---------- */
+.acc{display:grid;gap:10px;max-width:880px}
+.acc details{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:0 22px;transition:border-color .25s}
+.acc details[open]{border-color:var(--line2)}
+.acc summary{cursor:pointer;list-style:none;padding:19px 0;font:700 17.5px var(--display);display:flex;justify-content:space-between;gap:20px}
+.acc summary::-webkit-details-marker{display:none}
+.acc summary::after{content:"+";font:400 26px/1 var(--body);color:var(--sub);transition:transform .3s var(--ease)}
+.acc details[open] summary::after{transform:rotate(45deg)}
+.acc p{color:var(--sub);padding-bottom:20px;font-size:16px}
+
+footer{max-width:1240px;margin:clamp(70px,9vw,120px) auto 0;padding:28px var(--pad) 40px;border-top:1px solid var(--line);display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap;color:var(--sub);font-size:14px}
+footer .b{display:flex;gap:10px;align-items:center;color:var(--text);font:700 16px var(--display)}
+footer img{width:28px;height:28px;border-radius:8px}
+
+[data-r]{opacity:0;transform:translateY(26px);transition:opacity .9s var(--ease),transform .9s var(--ease);transition-delay:var(--d,0s)}
+[data-r].in{opacity:1;transform:none}
+
+@media(max-width:980px){
+  .nav{flex-wrap:wrap;gap:10px}.tabs{order:3;width:100%;margin:0 -4px}.pill{margin-left:auto}
+  .hero,.sync,.phone,.dl-grid,.join{grid-template-columns:1fr}
+  .deck{max-width:440px}
+  .card,.card.wide{grid-column:span 3}
+  .screens{height:380px}
+}
+@media(max-width:640px){
+  body{font-size:16px}
+  .switch a{padding:5px 10px 5px 5px;font-size:14px;gap:7px}.switch a img,.switch a svg{width:24px;height:24px}.switch a:not(.on) span{display:none}.switch a:not(.on){padding:5px}
+  .pill{display:none}
+  .grid{grid-template-columns:1fr}.card,.card.wide{grid-column:auto;min-height:210px}
+  .steps{grid-template-columns:1fr}
+  .cmp th,.cmp td{padding:12px 12px;font-size:14px}
+  .get{grid-template-columns:1fr;justify-items:start}.qr{display:none}
+  .screens{height:330px}.scr.pc{width:84%;height:240px}.scr.ph{height:270px;width:44%}
+  .file{grid-template-columns:40px 1fr}.file em{display:none}
+  .hint{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}[data-r]{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="switch" role="navigation" aria-label="Asena tools">
+    <a class="home" href="/" aria-label="All Asena tools" title="All tools"><svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#1b1b21"/><g fill="#fff"><rect x="7" y="7" width="6" height="6" rx="1.5"/><rect x="15" y="7" width="6" height="6" rx="1.5"/><rect x="7" y="15" width="6" height="6" rx="1.5"/><rect x="15" y="15" width="6" height="6" rx="1.5"/></g></svg></a>
+    <a href="/asena-mask/"><img src="/assets/logo.png" alt=""><span>Asena Mask</span></a>
+    <a href="/asena-music/" class="on" aria-current="page"><img src="logo.svg" alt=""><span>Asena Music</span></a>
+    <a href="/relight/"><img src="/relight/logo.svg" alt=""><span>Asena Relight</span></a>
+  </div>
+  <nav class="tabs" aria-label="Sections">
+    <a href="#top">Overview</a>
+    <a href="#features">Features</a>
+    <a href="#compare">Why Asena</a>
+    <a href="#phone">Phone</a>
+    <a href="#download">Download</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <a class="pill" href="#download">Download</a>
+</header>
+
+<main id="top">
+
+<!-- ================= HERO ================= -->
+<section class="hero" style="padding-bottom:0">
+  <div>
+    <p class="kicker fade" style="--d:0s"><span class="live"></span>Free · Windows, Android and any browser</p>
+    <h1 aria-label="Listen together. Same song, same second.">
+      <span class="ln"><i style="--d:.05s">Listen</i></span>
+      <span class="ln"><i style="--d:.14s">together.</i></span>
+      <span class="ln"><i style="--d:.23s" class="grad">Same second.</i></span>
+    </h1>
+    <p class="lead fade">Start a room, send one link, and your friends hear exactly what you hear, on their PC or phone. Queue from YouTube, Spotify playlists and SoundCloud, chat, sing along to synced lyrics. No account and no subscription.</p>
+    <div class="cta fade" style="--d:.5s">
+      <a class="btn primary" href="Asena-Music-Setup-__VERSION__.exe" download data-dl="setup"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10m0 0l-4-4m4 4l4-4M4 17h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Download for Windows</a>
+      <a class="btn" href="#phone"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5.5" y="2.5" width="9" height="15" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 15h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Get it on your phone</a>
+    </div>
+    <p class="fine fade" style="--d:.6s">Version __VERSION__ · __SETUP_MB__ MB · Windows 10 and 11 · Updates itself</p>
+  </div>
+
+  <div class="deck fade" id="deck" style="--d:.2s">
+    <div class="glow" aria-hidden="true"></div>
+    <div class="tilt" id="tilt">
+      <div class="disc" id="disc" role="button" tabindex="0" aria-label="Spin the record. Click to play a short beat.">
+        <div class="label"><img src="logo.svg" alt=""><span>ASENA · 33⅓</span></div>
+      </div>
+    </div>
+    <svg class="arm" id="arm" viewBox="0 0 120 240" aria-hidden="true">
+      <circle cx="94" cy="28" r="20" fill="#1d1d24" stroke="#3a3a46" stroke-width="2"/><circle cx="94" cy="28" r="7" fill="#a99bff"/>
+      <path d="M94 28 L92 150 Q90 180 64 204" fill="none" stroke="#d6d6de" stroke-width="7" stroke-linecap="round"/>
+      <rect x="44" y="196" width="34" height="22" rx="5" transform="rotate(38 61 207)" fill="#26262f" stroke="#4a4a58" stroke-width="2"/>
+    </svg>
+    <button class="hint" id="hint" type="button"><span class="pp" id="ppIc"><svg viewBox="0 0 12 12"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor"/></svg></span><span id="hintTx"><b>Tap the record</b> · drag it to scratch</span></button>
+  </div>
+</section>
+<canvas class="scope" id="scope" aria-hidden="true"></canvas>
+</main>
+
+<div class="marquee" aria-hidden="true"><div id="marq"></div></div>
+
+<main>
+<!-- ================= SYNC ================= -->
+<section class="sync" id="how">
+  <div class="screens" data-r aria-hidden="true">
+    <div class="scr pc">
+      <div class="who"><span class="av" style="background:#a99bff">A</span>Asena's PC · host</div>
+      <div class="art"><i></i></div>
+      <b>Late Night Drive</b>
+      <div class="bar"><i></i></div><div class="times"><span class="t">0:00</span><span>3:24</span></div>
+    </div>
+    <div class="scr ph">
+      <div class="who"><span class="av" style="background:#ff8fb1">S</span>Sam's phone</div>
+      <div class="art"><i></i></div>
+      <b style="font-size:14px">Late Night Drive</b>
+      <div class="bar"><i></i></div><div class="times"><span class="t">0:00</span><span>3:24</span></div>
+    </div>
+    <span class="same">● In sync, 0.0s apart</span>
+  </div>
+  <div data-r style="--d:.1s">
+    <h2>One room. Everyone on the same beat.</h2>
+    <p class="sub" style="margin-top:16px;font-size:18px">Your PC runs the room. Friends open your link in any browser, or the app, and every player lines up to the same moment.</p>
+    <div class="points">
+      <div><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></span><div><h3>Send one link</h3><p>Or a QR code, or your @username. Friends join in a tap. No sign-up.</p></div></div>
+      <div><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h7"/><path d="M17 15v6m-3-3h6"/></svg></span><div><h3>Everyone adds songs</h3><p>Hosts, DJs and listeners. Requests, vote skip, and you stay in charge.</p></div></div>
+      <div><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><h3>Keeps itself in sync</h3><p>If someone's internet stutters, they catch back up on their own.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= FEATURES ================= -->
+<section id="features">
+  <div class="head" data-r><h2>Everything a listening party needs.</h2><p>Made for nights on Discord, long drives apart and lazy Sunday queues.</p></div>
+  <div class="grid">
+    <article class="card wide" data-r><div class="vis"><div class="srcs"><span>YouTube</span><span>YouTube Mixes</span><span>Spotify playlists</span><span>SoundCloud</span><span>Paste a song list</span><span>CSV import</span></div></div><h3>Play from almost anywhere</h3><p>Paste a link or search. Spotify playlists and albums play through YouTube, so nobody needs Premium.</p></article>
+    <article class="card wide" data-r style="--d:.08s"><div class="vis"><div class="eq" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i><i style="--i:8"></i><i style="--i:9"></i><i style="--i:10"></i></div></div><h3>Discover what's next</h3><p>Artist and album pages, follow artists for new releases, New this week, and shelves picked from what your room plays.</p></article>
+    <article class="card" data-r><div class="vis"><div class="lyr" aria-hidden="true"><div><p>the city hums below</p><p>we keep the windows down</p><p>same song in two towns</p><p>you hear it when I do</p><p>turn it up for me</p><p>the city hums below</p><p>we keep the windows down</p></div></div></div><h3>Synced lyrics</h3><p>Lines light up as they're sung, for everyone at once.</p></article>
+    <article class="card" data-r style="--d:.08s"><div class="vis"><div class="bub"><span>this drop 😭</span><span class="me">queue the remix next</span><span>GIF incoming</span></div></div><h3>Chat, GIFs and pictures</h3><p>Talk about the song while it plays.</p></article>
+    <article class="card" data-r style="--d:.16s"><div class="vis"><div class="ppl"><span class="av" style="background:#a99bff">A</span><span class="av" style="background:#ff8fb1">S</span><span class="av" style="background:#ffd28f">J</span><span class="av" style="background:#8fe3c4">M</span></div></div><h3>Friends</h3><p>Find people by name, see what they're playing and jump in with one click.</p></article>
+    <article class="card wide" data-r><div class="vis"><div class="wrap-n"><span data-count="1240">0</span><small>minutes listened together this month</small></div></div><h3>Your Wrapped, any time</h3><p>Top songs, artists and listening buddies for the week, month or year. You don't wait for December.</p></article>
+    <article class="card wide" data-r style="--d:.08s"><div class="vis"><div class="srcs"><span>Discord status</span><span>Party mode</span><span>Video or audio</span><span>Shared playlists</span></div></div><h3>The small stuff</h3><p>Shows what you're playing on Discord, full-screen party mode, playlists your friends can open, and keyboard shortcuts.</p></article>
+  </div>
+</section>
+
+<!-- ================= COMPARE ================= -->
+<section id="compare">
+  <div class="head" data-r><h2>Why not just use a group session?</h2><p>Group listening in big streaming apps is usually locked behind a subscription for everyone involved. Asena Music isn't.</p></div>
+  <div class="cmp" data-r>
+    <table>
+      <thead><tr><th></th><th>Asena Music</th><th>Typical streaming app sessions</th></tr></thead>
+      <tbody>
+        <tr><td>Price</td><td><span class="yes">Free for everyone</span></td><td><span class="no">Paid plan, often for every listener</span></td></tr>
+        <tr><td>Friends need an account</td><td><span class="yes">No, just a link</span></td><td><span class="no">Yes</span></td></tr>
+        <tr><td>Music sources</td><td><span class="yes">YouTube, Spotify playlists, SoundCloud</span></td><td><span class="no">That app's catalogue only</span></td></tr>
+        <tr><td>Remixes, covers, live sets, videos</td><td><span class="yes">Yes, anything on YouTube</span></td><td><span class="no">Mostly not</span></td></tr>
+        <tr><td>Built-in chat with GIFs</td><td><span class="yes">Yes</span></td><td><span class="no">No</span></td></tr>
+        <tr><td>Wrapped</td><td><span class="yes">Any time</span></td><td><span class="no">Once a year</span></td></tr>
+        <tr><td>Your data</td><td><span class="yes">Rooms live on your own PC</span></td><td><span class="no">On their servers</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ================= PHONE ================= -->
+<section class="phone" id="phone">
+  <div class="mock" data-r aria-hidden="true">
+    <div class="row"><span class="av" style="background:#ff8fb1;width:22px;height:22px;font-size:10px">S</span>Sam's room · 4 listening</div>
+    <div class="art"><img src="logo.svg" alt=""></div>
+    <div><b>Late Night Drive</b><div class="row">Added by Jay</div></div>
+    <div class="bar"><i style="--p:42%"></i></div>
+    <div class="ctl"><span></span><span class="big"></span><span></span></div>
+  </div>
+  <div data-r style="--d:.1s">
+    <h2>On your phone too.</h2>
+    <p class="sub" style="margin-top:16px;font-size:18px">Join friends' rooms, add songs, chat and follow along, from anywhere. Rooms are hosted on a PC, so phones join and listen.</p>
+    <div class="get">
+      <div class="qr" aria-label="QR code for the Android app">__QR__</div>
+      <div>
+        <h3>Android</h3>
+        <p class="sub">Scan the code, or tap the button on your phone. Android asks you once to allow installs from your browser.</p>
+        <div class="cta"><a class="btn primary" href="Asena-Music.apk" download data-dl="apk"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10m0 0l-4-4m4 4l4-4M4 17h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Download the APK <small>__APK_MB__ MB</small></a></div>
+      </div>
+    </div>
+    <p class="ios"><b>iPhone:</b> open your friend's link in Safari, then tap Share → <b>Add to Home Screen</b>. It works like an app.</p>
+  </div>
+</section>
+
+<!-- ================= DOWNLOAD ================= -->
+<section id="download">
+  <div class="dl" data-r>
+    <div class="dl-grid">
+      <div>
+        <h2>Get Asena Music</h2>
+        <p class="sub" style="margin-top:14px;font-size:18px">Free. Version __VERSION__. Once it's installed, new versions download by themselves and you just press <b style="color:#fff">Restart to update</b>.</p>
+        <div class="steps">
+          <div><b>1 · Open the installer</b><p>Windows may say "Windows protected your PC". Choose <b>More info</b> → <b>Run anyway</b>.</p></div>
+          <div><b>2 · It opens itself</b><p>Pick your name and colour. That's your profile everywhere.</p></div>
+          <div><b>3 · Invite friends</b><p>Press Invite and send the link. They don't need to install anything.</p></div>
+        </div>
+      </div>
+      <div class="files">
+        <a class="file" href="Asena-Music-Setup-__VERSION__.exe" download data-dl="setup"><span class="ic"><svg viewBox="0 0 20 20"><path d="M10 3v10m0 0l-4-4m4 4l4-4M4 17h12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><b>Windows installer</b><span>Recommended · updates itself</span></div><em>__SETUP_MB__ MB</em></a>
+        <a class="file" href="Asena-Music-Portable.exe" download data-dl="portable"><span class="ic"><svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 16v2h6v-2" fill="none" stroke="currentColor" stroke-width="2"/></svg></span><div><b>Portable</b><span>No install, runs from a USB stick</span></div><em>__PORT_MB__ MB</em></a>
+        <a class="file" href="Asena-Music.apk" download data-dl="apk"><span class="ic"><svg viewBox="0 0 20 20"><rect x="5.5" y="2.5" width="9" height="15" rx="2.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 15h2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><div><b>Android app</b><span>Join and listen on your phone</span></div><em>__APK_MB__ MB</em></a>
+      </div>
+    </div>
+  </div>
+
+  <div class="join" data-r>
+    <div><h3>Join a friend</h3><p class="sub" style="margin-top:6px">Type your friend's @username (or their ID). It finds their room, whatever link they're on today.</p></div>
+    <form action="join.html"><input name="u" placeholder="@username" aria-label="Friend's username or ID" autocomplete="off" required><button class="btn primary" type="submit">Join</button></form>
+  </div>
+</section>
+
+<!-- ================= FAQ ================= -->
+<section id="faq">
+  <div class="head" data-r><h2>Questions</h2></div>
+  <div class="acc" data-r>
+    <details><summary>Is it really free?</summary><p>Yes. No account, no subscription, no Premium. Songs from YouTube can still show YouTube's own ads now and then.</p></details>
+    <details><summary>Do my friends need to install it?</summary><p>No. Only the host needs the Windows app. Friends join from any browser on a PC or phone, or use the Android app.</p></details>
+    <details><summary>Can I host a room from my phone?</summary><p>Not yet. A room needs a computer that stays on. Phones are for joining and listening.</p></details>
+    <details><summary>Does the music keep playing with my phone locked?</summary><p>Keep the screen on while you listen. YouTube only allows its videos to play in its own visible player, so apps that play YouTube with the screen off break its rules.</p></details>
+    <details><summary>Is Spotify connected to my account?</summary><p>No. Asena Music reads the song names from a public Spotify link and finds the same songs on YouTube. You never sign in to Spotify.</p></details>
+    <details><summary>Windows says "unrecognised app"</summary><p>New apps without a paid code-signing certificate get this warning. Choose More info, then Run anyway.</p></details>
+    <details><summary>How do updates work?</summary><p>The installed app checks this site when it starts and every few hours. New versions download in the background, and a bar offers Restart to update. The portable version shows a download button instead.</p></details>
+    <details><summary>What does it send, and where?</summary><p>Rooms run on the host's PC. Friends reach it through Asena's own server at music.asenatools.com, so they never see the host's IP address. If that server is ever down, a free Cloudflare link takes over. Friend search and "what my friends are playing" go through the public ntfy.sh relay: your name, colour, photo link and current song, never your files.</p></details>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="b"><img src="logo.svg" alt="">Asena Music · v__VERSION__</div>
+  <span>Not affiliated with YouTube, Spotify or SoundCloud. © 2026 Asenavfx.</span>
+  <a href="/asena-mask/" style="color:var(--text)">Asena Mask →</a>
+</footer>
+
+<script>
+(() => {
+"use strict";
+const $ = (id) => document.getElementById(id);
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- marquee ---------- */
+const words = ["Same song", "same second", "YouTube", "Spotify playlists", "SoundCloud", "synced lyrics", "chat", "friends", "Wrapped", "free"];
+/* ---------- lyrics card: one line lights up at a time ---------- */
+const lyr = document.querySelector(".lyr div");
+if (lyr) { const ls = [...lyr.children]; let li = 0; const sing = () => { ls.forEach((p, i) => p.classList.toggle("on", i === li)); lyr.style.transform = `translateY(${35 - li * 30}px)`; li = (li + 1) % 5; }; sing(); if (!reduce) setInterval(sing, 2200); }
+$("marq").innerHTML = [...words, ...words].map((w) => `<span>${w}</span><span>✦</span>`).join("");
+
+/* ---------- reveal + counters + active tab ---------- */
+const io = new IntersectionObserver((es) => es.forEach((e) => {
+  if (!e.isIntersecting) return;
+  e.target.classList.add("in"); io.unobserve(e.target);
+  e.target.querySelectorAll("[data-count]").forEach((n) => {
+    const to = +n.dataset.count, t0 = performance.now();
+    const step = (t) => { const k = Math.min(1, (t - t0) / 1600); n.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))).toLocaleString(); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}), { threshold: .15 });
+document.querySelectorAll("[data-r]").forEach((el) => io.observe(el));
+const tabs = [...document.querySelectorAll(".tabs a")];
+const spy = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) tabs.forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id)); }), { rootMargin: "-45% 0px -50% 0px" });
+["top", "features", "compare", "phone", "download", "faq"].forEach((id) => $(id) && spy.observe($(id)));
+document.querySelectorAll(".card").forEach((c) => c.addEventListener("pointermove", (e) => { const r = c.getBoundingClientRect(); c.style.setProperty("--mx", e.clientX - r.left + "px"); c.style.setProperty("--my", e.clientY - r.top + "px"); }));
+
+/* ---------- a tiny beat, made in the browser (Web Audio) ---------- */
+let ctx, master, an, data, playing = false, timer, nextT = 0, stepN = 0;
+const BPM = 92, SPB = 60 / BPM / 2; // eighth notes
+const chords = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]]; // Am F C G
+const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+function audio() {
+  if (ctx) return;
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  master = ctx.createGain(); master.gain.value = .32;
+  const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 5200;
+  an = ctx.createAnalyser(); an.fftSize = 1024; data = new Uint8Array(an.fftSize);
+  master.connect(lp); lp.connect(an); an.connect(ctx.destination);
+}
+function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + d); }
+function kick(t) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + .18); env(g, t, .005, .9, .32); o.connect(g); g.connect(master); o.start(t); o.stop(t + .35); }
+let noise;
+function hat(t, v) {
+  if (!noise) { noise = ctx.createBuffer(1, ctx.sampleRate * .2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; f.type = "highpass"; f.frequency.value = 7000; env(g, t, .002, v, .06); s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + .1);
+}
+function snare(t) {
+  hat(t, .25);
+  const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(140, t + .1); env(g, t, .003, .25, .14); o.connect(g); g.connect(master); o.start(t); o.stop(t + .2);
+}
+function pad(t, notes, len) {
+  notes.forEach((m) => [-6, 6].forEach((det) => {
+    const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+    o.type = "sawtooth"; o.frequency.value = hz(m); o.detune.value = det; f.type = "lowpass"; f.frequency.value = 1100;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(.035, t + .25); g.gain.setValueAtTime(.035, t + len - .3); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t + len + .05);
+  }));
+}
+function pluck(t, m) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "square"; o.frequency.value = hz(m); const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.setValueAtTime(2400, t); f.frequency.exponentialRampToValueAtTime(300, t + .25); env(g, t, .004, .07, .3); o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t + .32); }
+let beatAt = [];
+function schedule() {
+  while (nextT < ctx.currentTime + .15) {
+    const s = stepN % 32, bar = Math.floor(s / 8), c = chords[bar], b = s % 8;
+    if (b === 0) pad(nextT, c, SPB * 8);
+    if (b === 0 || b === 3 || b === 5) { kick(nextT); beatAt.push(nextT); }
+    if (b === 2 || b === 6) snare(nextT);
+    hat(nextT, b % 2 ? .06 : .12);
+    pluck(nextT, c[[0, 1, 2, 1, 2, 0, 1, 2][b]] + 12);
+    nextT += SPB; stepN++;
+  }
+}
+function toggle() {
+  audio();
+  playing = !playing;
+  if (playing) { ctx.resume(); nextT = ctx.currentTime + .05; stepN = 0; timer = setInterval(schedule, 25); master.gain.setTargetAtTime(.32, ctx.currentTime, .05); }
+  else { clearInterval(timer); master.gain.setTargetAtTime(0.0001, ctx.currentTime, .08); }
+  $("deck").style.setProperty("--arm", playing ? "4deg" : "-24deg");
+  $("arm").style.setProperty("transform", `rotate(${playing ? 4 : -24}deg)`);
+  $("ppIc").innerHTML = playing ? '<svg viewBox="0 0 12 12"><path d="M2.5 1.5h2.5v9H2.5zM7 1.5h2.5v9H7z" fill="currentColor"/></svg>' : '<svg viewBox="0 0 12 12"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor"/></svg>';
+  $("hintTx").innerHTML = playing ? "<b>Playing</b> · made live in your browser" : "<b>Tap the record</b> · drag it to scratch";
+}
+$("hint").onclick = toggle;
+$("disc").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+
+/* ---------- the record: tilt toward the pointer, drag to spin, tap to play ---------- */
+const deck = $("deck"), disc = $("disc"), tilt = $("tilt");
+let ang = 0, vel = 0, drag = null, moved = 0;
+deck.addEventListener("pointermove", (e) => {
+  if (drag || reduce) return;
+  const r = deck.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+  tilt.style.setProperty("--ry", (x * 26 - 6) + "deg"); tilt.style.setProperty("--rx", (14 - y * 22) + "deg");
+});
+deck.addEventListener("pointerleave", () => { tilt.style.setProperty("--ry", "-14deg"); tilt.style.setProperty("--rx", "18deg"); });
+const angleAt = (e) => { const r = disc.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI; };
+disc.addEventListener("pointerdown", (e) => { drag = { a: angleAt(e), t: performance.now() }; moved = 0; disc.setPointerCapture(e.pointerId); });
+disc.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  let a = angleAt(e), d = a - drag.a; if (d > 180) d -= 360; if (d < -180) d += 360;
+  const now = performance.now(); ang += d; vel = d / Math.max(8, now - drag.t) * 16; moved += Math.abs(d); drag = { a, t: now };
+});
+disc.addEventListener("pointerup", () => { if (drag && moved < 4) toggle(); drag = null; });
+disc.addEventListener("pointercancel", () => { drag = null; });
+
+/* ---------- oscilloscope + sync demo ---------- */
+const cv = $("scope"), g2 = cv.getContext("2d");
+let W = 0, H = 0;
+function size() { const d = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * d; cv.height = H * d; g2.setTransform(d, 0, 0, d, 0, 0); }
+size(); addEventListener("resize", size);
+const pcBar = document.querySelectorAll(".scr .bar i"), tEls = document.querySelectorAll(".scr .t"), arts = document.querySelectorAll(".scr .art");
+const t0 = performance.now(), LEN = 204;
+let lvl = 0, idle = 0;
+function frame(now) {
+  // record spin
+  const target = playing ? 3.3 : 0;
+  if (!drag) { vel += (target - vel) * (playing ? .04 : .02); ang += vel; }
+  disc.style.transform = `rotate(${ang}deg)`;
+  disc.style.setProperty("--sheen", (-ang * .15) + "deg");
+  // level
+  let l = 0;
+  if (an && playing) { an.getByteTimeDomainData(data); for (let i = 0; i < data.length; i += 8) l = Math.max(l, Math.abs(data[i] - 128) / 128); }
+  lvl += (l - lvl) * .25; deck.style.setProperty("--lvl", lvl.toFixed(3));
+  // scope
+  g2.clearRect(0, 0, W, H);
+  idle += .016;
+  const grad = g2.createLinearGradient(0, 0, W, 0); grad.addColorStop(0, "rgba(169,155,255,0)"); grad.addColorStop(.2, "#a99bff"); grad.addColorStop(.6, "#ff8fb1"); grad.addColorStop(1, "rgba(255,143,177,0)");
+  for (let k = 0; k < 3; k++) {
+    g2.beginPath();
+    for (let x = 0; x <= W; x += 3) {
+      let y;
+      if (an && playing) { const i = Math.floor((x / W) * (data.length - 1)); y = (data[i] - 128) / 128 * H * (.9 - k * .25); }
+      else y = Math.sin(x * .012 + idle * (1.4 + k * .5) + k) * Math.sin(x * .003 + idle * .6) * (10 + k * 6);
+      x ? g2.lineTo(x, H / 2 + y) : g2.moveTo(x, H / 2 + y);
+    }
+    g2.strokeStyle = grad; g2.globalAlpha = [1, .4, .18][k]; g2.lineWidth = [2.2, 1.5, 1][k]; g2.stroke();
+  }
+  g2.globalAlpha = 1;
+  // sync demo: two players, same position
+  const s = ((now - t0) / 1000) % LEN, p = (s / LEN * 100).toFixed(2) + "%", ts = Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+  pcBar.forEach((b) => b.style.setProperty("--p", p)); tEls.forEach((t) => t.textContent = ts);
+  const beat = Math.pow(1 - ((now - t0) / (60000 / 96)) % 1, 3);
+  arts.forEach((a) => a.style.setProperty("--beat", beat.toFixed(3)));
+  if (!reduce || playing) requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

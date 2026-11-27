@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Joining… · Asena Music</title>
+<meta name="theme-color" content="#0b0b0a">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<meta property="og:title" content="Come listen with me on Asena Music">
+<meta property="og:description" content="Tap to join my room. Everyone hears the same song at the same time.">
+<meta property="og:image" content="icon.png">
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: radial-gradient(600px 360px at 50% -10%, rgba(169,155,255,.2), transparent 60%), #0a0a0c; color: #f5f5f7; font: 16px/1.5 "Hanken Grotesk", system-ui, sans-serif; padding: 20px; box-sizing: border-box; }
+  .box { max-width: 420px; text-align: center; display: grid; gap: 14px; justify-items: center; }
+  img { width: 88px; height: 88px; border-radius: 20px; }
+  h1 { margin: 0; font: 800 1.9rem/1.1 "Bricolage Grotesque", system-ui; letter-spacing: -.02em; }
+  p { margin: 0; color: #9c9ca8; }
+  .bar { width: 160px; height: 3px; background: #2a2a33; border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; width: 40%; height: 100%; background: linear-gradient(90deg,#a99bff,#ff8fb1); animation: go 1.2s ease-in-out infinite; }
+  @keyframes go { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+  a { color: #f5f5f7; }
+  .song { display: flex; gap: 10px; align-items: center; text-align: left; border: 1px solid #2a2a33; border-radius: 12px; padding: 10px; }
+  .song img { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; }
+  .choose { display: grid; gap: 10px; width: 100%; margin-top: 4px; }
+  .choose a { display: flex; align-items: center; justify-content: center; height: 52px; border-radius: 14px; text-decoration: none; font-weight: 700; border: 1px solid #34343f; }
+  .choose a.app { background: #fff; color: #0a0a0c; border: 0; }
+  .choose small { color: #9c9ca8; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="box">
+  <img src="logo.svg" alt="" id="pic" style="object-fit:cover">
+  <h1 id="h">Finding the room…</h1>
+  <p id="p">One second.</p>
+  <div class="bar" id="bar"><i></i></div>
+  <div id="extra"></div>
+</div>
+<script>
+// A link that never changes: join.html?u=<username> or ?c=<ID>. Asks Asena's server (music.asenatools.com)
+// where that person's room is right now, and goes there. Older apps (before 3.11) are found through ntfy.sh.
+const qs = new URLSearchParams(location.search);
+const user = (qs.get("u") || "").replace(/^@/, "").toLowerCase().replace(/[^a-z0-9._]/g, "");
+const code = (qs.get("c") || "").toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/[01IO]/g, "");
+const who = user ? "@" + user : code;
+// RELAY_HOST: the second entry is the relay's backup name (keep in step with src/config.js)
+const SERVERS = ["https://music.asenatools.com", "https://187-127-210-187.sslip.io"];
+const LINK_RE = /^https:\/\/([\w-]+\.trycloudflare\.com\/?|music\.asenatools\.com\/r\/[0-9A-Z]{16}|[\w-]+\.sslip\.io\/r\/[0-9A-Z]{16})$/;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+async function fromServer() {
+  for (const s of SERVERS) {
+    try { const r = await fetch(s + "/_s/room/" + encodeURIComponent(who), { signal: AbortSignal.timeout(6000) }); if (r.status === 404) return { missing: true }; if (r.ok) return await r.json(); } catch {}
+  }
+  return null;
+}
+async function fromNtfy() {
+  if (code.length !== 16) return null;
+  const r = await fetch(`https://ntfy.sh/asena-music-${code.toLowerCase()}/json?poll=1&since=10m`);
+  let last = null;
+  for (const line of (await r.text()).split("\n")) { try { const m = JSON.parse(line); if (m.event === "message") { const d = JSON.parse(m.message); if (!last || (d.ts || 0) >= (last.ts || 0)) last = d; } } catch {} }
+  return last && last.status !== "offline" && Date.now() - (last.ts || 0) < 5 * 60e3 ? { name: last.name, room: last.room, song: last.song, link: last.link, live: true } : last ? { name: last.name } : null;
+}
+// Inside the Asena apps: go straight in. In a browser: offer the app first, then join in the browser.
+function enter(d) {
+  const ua = navigator.userAgent;
+  const inApp = qs.get("app") === "1" || /Electron|AsenaMusicApp/.test(ua) || window.AsenaApp;
+  if (inApp || qs.get("web") === "1") { setTimeout(() => location.replace(d.link), 600); return; }
+  const android = /Android/i.test(ua), pc = /Windows|Macintosh|Linux x86/i.test(ua) && !/Mobile/i.test(ua);
+  if (!android && !pc) { setTimeout(() => location.replace(d.link), 600); return; }
+  const back = location.href.split("#")[0] + (location.search ? "&" : "?") + "web=1";
+  const app = android
+    ? "intent://asenatools.com/asena-music/join.html" + location.search + "#Intent;scheme=https;package=app.asena.music;S.browser_fallback_url=" + encodeURIComponent(back) + ";end"
+    : "asena-music://join?url=" + encodeURIComponent(d.link);
+  $("bar").hidden = true;
+  $("h").textContent = `${d.name || "Your friend"} is live`;
+  const box = document.createElement("div"); box.className = "choose";
+  box.innerHTML = `<a class="app" href="${esc(app)}" id="inApp">Open in the Asena Music app</a><a href="${esc(d.link)}" id="inWeb">Join in the browser</a><small id="auto">Joining in the browser in <b>8</b> seconds…</small>`;
+  $("extra").after(box);
+  let left = 8, stop = false;
+  const t = setInterval(() => { if (stop) return; if (--left <= 0) { clearInterval(t); location.replace(d.link); } else $("auto").querySelector("b").textContent = left; }, 1000);
+  const hold = (msg) => { stop = true; clearInterval(t); $("auto").textContent = msg; };
+  $("inApp").onclick = () => hold("Opening Asena Music… Nothing happened? Use Join in the browser, or get the app at asenatools.com/asena-music.");
+  // the app opening takes focus away from the browser: don't also join here
+  addEventListener("blur", () => { if (!stop) hold("Opened in Asena Music."); });
+}
+// on a PC: "Add @them as a friend" opens your Asena Music app and sends the request
+function showAdd(d) {
+  if (!d || !d.handle || $("addF") || qs.get("app") === "1" || /Electron|AsenaMusicApp/.test(navigator.userAgent) || /Mobile|Android/i.test(navigator.userAgent)) return;
+  const a = document.createElement("p");
+  a.id = "addF"; a.style.fontSize = "14px";
+  a.innerHTML = `Have Asena Music? <a href="asena-music://add?u=${encodeURIComponent(d.handle)}" style="color:#a99bff;font-weight:700">Add @${esc(d.handle)} as a friend</a>`;
+  document.querySelector(".box").appendChild(a);
+}
+async function find() {
+  if (!user && code.length !== 16) { $("h").textContent = "That link isn't right"; $("p").innerHTML = 'Ask your friend for their @username. <a href="./">Back</a>'; $("bar").hidden = true; return; }
+  try {
+    let d = await fromServer();
+    if ((!d || d.missing || !d.live) && code) d = (await fromNtfy().catch(() => null)) || d;
+    showAdd(d);
+    if (d && d.live && LINK_RE.test(d.link || "")) {
+      $("h").textContent = `Joining ${d.name || "your friend"}…`;
+      $("p").textContent = d.room || "";
+      if (d.avatar) $("pic").src = d.avatar;
+      if (d.song) $("extra").innerHTML = `<div class="song">${d.song.thumb ? `<img src="${esc(d.song.thumb)}" alt="">` : ""}<div><b>${esc(d.song.title)}</b><br><span style="color:#9c9ca8">${esc(d.song.author)}</span></div></div>`;
+      const key = d.id ? d.id.replace(/-/g, "") : code;
+      try { const l = JSON.parse(localStorage.getItem("am-recent") || "[]").filter((r) => r.code !== key); l.unshift({ code: key, handle: d.handle || "", name: d.name || "", room: d.room || "", avatar: d.avatar || "", at: Date.now() }); localStorage.setItem("am-recent", JSON.stringify(l.slice(0, 12))); } catch {}
+      enter(d);
+      return;
+    }
+    if (d && d.missing && !code) { $("h").textContent = "Nobody has that username"; $("p").innerHTML = 'Check the spelling with your friend. <a href="./">Back</a>'; $("bar").hidden = true; return; }
+    if (d && d.avatar) $("pic").src = d.avatar;
+    $("h").textContent = d && d.name ? `${d.name} isn't hosting right now` : "Nobody's hosting here right now";
+    $("p").innerHTML = "This page keeps checking and joins as soon as the room opens.<br>Host: open Asena Music, turn on <b>Public link</b> and <b>Show friends what I'm playing</b>.";
+  } catch (e) {
+    $("h").textContent = "Couldn't check right now"; $("p").textContent = "Retrying…";
+  }
+  setTimeout(find, 15000);
+}
+find();
+</script>
+</body>
+</html>

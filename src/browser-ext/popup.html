@@ -1,0 +1,15 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+  body { width: 280px; margin: 0; background: #0b0b0a; color: #ece8df; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  main { padding: 16px; display: grid; gap: 10px; }
+  header { display: flex; gap: 10px; align-items: center; } header img { width: 34px; height: 34px; border-radius: 8px; }
+  b { font-size: 15px; } #msg { color: #a9a49a; } #msg.ok { color: #9ee6a8; }
+  button { height: 34px; border-radius: 8px; border: 0; background: #ece8df; color: #0b0b0a; font: 700 13px "Segoe UI", sans-serif; cursor: pointer; }
+  button:disabled { opacity: .6; } small { color: #6f6b63; }
+</style></head>
+<body><main>
+  <header><img src="icon.png" alt=""><b>Asena Music Connect</b></header>
+  <div id="msg">Not synced yet.</div>
+  <button id="sync">Sync now</button>
+  <small>Syncs by itself every 6 hours and when you open YouTube Music. Reads only your YouTube Music history and likes; sends them only to Asena Music on this PC.</small>
+</main><script src="popup.js"></script></body></html>

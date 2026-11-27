@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.android-sdk/
+android/out/
+data/
+*.jks
+*.keystore
+keystore-password.txt
+.shots*/
+build/three170/
+build/*.log
