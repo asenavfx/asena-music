@@ -1,7 +1,22 @@
+<p align="center"><img src="docs/banner.png" alt="Asena Music" width="100%"></p>
+
+<p align="center">
+<a href="https://github.com/asenavfx/asena-music/releases/latest"><img src="https://img.shields.io/github/v/release/asenavfx/asena-music?style=for-the-badge&color=8b5cf6" alt="Latest release"></a>
+<a href="https://github.com/asenavfx/asena-music/releases"><img src="https://img.shields.io/github/downloads/asenavfx/asena-music/total?style=for-the-badge&color=d946ef" alt="Downloads"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-0ea5e9?style=for-the-badge" alt="GPL-3.0"></a>
+<a href="https://www.instagram.com/asenavfx/"><img src="https://img.shields.io/badge/Instagram-@asenavfx-e1306c?style=for-the-badge&logo=instagram&logoColor=white" alt="Instagram"></a>
+</p>
+
+<p align="center"><a href="https://github.com/asenavfx/asena-music/releases/latest"><b>⬇ Download for Windows</b></a> · <a href="https://asenatools.com">asenatools.com</a> · <a href="https://www.instagram.com/asenavfx/">Instagram</a></p>
+
 # Asena Music
 
 A listening room. You host, friends open a link, everyone hears the same song at the same moment.
 Free: YouTube, Spotify links (played through YouTube) and SoundCloud.
+
+<p align="center"><img src="docs/room.jpg" alt="An Asena Music room" width="100%"></p>
+
+<table><tr><td><img src="docs/discover.jpg" alt="Discover: one search for YouTube, Spotify and SoundCloud"><br><sub>Discover: one search for YouTube, Spotify and SoundCloud</sub></td><td><img src="docs/room-aero.jpg" alt="Frutiger Aero look"><br><sub>Six looks, including Frutiger Aero</sub></td></tr></table>
 
 Free and open source (GPL-3.0). Made by [Asenavfx](https://www.instagram.com/asenavfx/) · [asenatools.com](https://asenatools.com)
 
