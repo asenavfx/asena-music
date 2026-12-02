@@ -3,6 +3,7 @@
 // Every install has a 16-character ID and a secret key that only that install knows.
 "use strict";
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
+const { createAI } = require("./ai");
 
 const ALPHA = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const norm = (c) => String(c || "").toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/[01IO]/g, "");
@@ -17,6 +18,7 @@ const ONLINE_MS = 100e3;
 
 function createSocial({ dataDir, hosts = ["music.asenatools.com"], log = () => {} }) {
   let base = "https://" + hosts[0];
+  const ai = createAI({ dataDir, log });
   const FILE = path.join(dataDir, "social.json"), AV = path.join(dataDir, "avatars");
   fs.mkdirSync(AV, { recursive: true });
   let db = { users: {}, handles: {}, friends: {}, requests: {} };
@@ -146,6 +148,11 @@ function createSocial({ dataDir, hosts = ["music.asenatools.com"], log = () => {
     if (!me) return json(res, 401, { error: "NO_PROFILE" });
     me.seen = Date.now();
 
+    if (p.startsWith("/ai/") && req.method === "POST") {
+      if (limited(ip, "ai", 30)) return json(res, 429, { error: "SLOW_DOWN" });
+      const [code, out] = await ai.handle(p.slice(4), JSON.parse((await body(req)).toString() || "{}"), me);
+      return json(res, code, out);
+    }
     if (p === "/me" && req.method === "GET") return json(res, 200, mine(me));
     if (p === "/wait" && req.method === "GET") {
       const cur = () => revs.get(me.id) || 0, want = u0.searchParams.get("rev");

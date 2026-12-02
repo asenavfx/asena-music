@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sets up (or updates) the Asena Music relay on a fresh Ubuntu VPS. Run as root:
-#   scp vps/relay.js vps/social.js vps/setup.sh root@SERVER:/root/ && ssh root@SERVER bash /root/setup.sh
+#   scp vps/relay.js vps/social.js vps/ai.js vps/setup.sh root@SERVER:/root/ && ssh root@SERVER bash /root/setup.sh
 set -euo pipefail
 DOMAIN="${DOMAIN:-music.asenatools.com}"
 # RELAY_HOST: the backup name with no DNS record needed (keep in step with src/config.js)
@@ -22,10 +22,10 @@ sshd -t
 id asena >/dev/null 2>&1 || useradd --system --home /opt/asena-relay --shell /usr/sbin/nologin asena
 mkdir -p /opt/asena-relay /var/lib/asena-relay
 install -m 644 /root/relay.js /opt/asena-relay/relay.js
-[ -f /root/social.js ] && install -m 644 /root/social.js /opt/asena-relay/social.js
+for f in social.js ai.js; do [ -f /root/$f ] && install -m 644 /root/$f /opt/asena-relay/$f; done
 cd /opt/asena-relay
 [ -f package.json ] || echo '{"name":"asena-relay","private":true}' > package.json
-[ -d node_modules/ws ] || npm install --silent --no-audit --no-fund ws@8 >/dev/null
+[ -d node_modules/ws ] && [ -d node_modules/@anthropic-ai/sdk ] || npm install --silent --no-audit --no-fund ws@8 @anthropic-ai/sdk@1 >/dev/null
 chown -R asena:asena /opt/asena-relay /var/lib/asena-relay
 
 cat > /etc/systemd/system/asena-relay.service <<'EOF'

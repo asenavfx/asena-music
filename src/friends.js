@@ -155,6 +155,8 @@ function createFriends({ dataDir, presence, onChange, onRequest = () => {}, onAc
       friends: (S?.friends || []).map(asFriend), requests: (S?.incoming || []).map(asPerson), sent: (S?.sent || []).map(asPerson),
       online: S?.online || 0, error: lastErr,
     }),
+    // AI helpers on the relay (the Anthropic key lives there): kind "queue" or "parse"
+    async ai(kind, body) { await ensure(); return api("POST", "/ai/" + kind, body); },
     async search(q) {
       await ensure();
       const j = await api("GET", "/search?q=" + encodeURIComponent(String(q || "").slice(0, 40)));

@@ -581,7 +581,7 @@ function start(opts = {}) {
     const url = new URL(req.url, "http://x");
     const p = url.pathname, q = url.searchParams;
     try {
-      if (/^\/api\/(search|lyrics|discover|artist|album|info)$/.test(p) && !tokenOk(req.headers["x-token"])) return json(res, { error: "Join the room first" }, 403);
+      if (/^\/api\/(search|lyrics|discover|artist|album|info|ai-mix)$/.test(p) && !tokenOk(req.headers["x-token"])) return json(res, { error: "Join the room first" }, 403);
       if (p === "/api/search") {
         try { const r = await src.lookup(q.get("q"), q.get("source"), q.get("all") !== "1"); if (r && r.tracks) await fillArt(r.tracks.slice(0, 50)); return json(res, r); }
         catch (e) { return json(res, { error: e.message || "Search failed" }); }
@@ -596,9 +596,29 @@ function start(opts = {}) {
             meta.info(t).catch(() => null).then((inf) => src.lyrics(t.title, t.author, t.duration, inf)).catch(() => null),
             vid ? yts.captions(vid).catch(() => null) : null,
           ]);
-          return timeToVideo(ly, cap, t.duration);
+          // no lyrics under a messy YouTube title ("x - y [slowed] (lyrics)"): ask the AI for the real artist + song, try again
+          let ly2 = ly;
+          if (!ly && vid) {
+            const n = await friends.ai("parse", { title: t.title, author: t.author }).catch(() => null);
+            if (n && n.music && n.song && (n.song !== t.title || n.artist !== t.author)) ly2 = await src.lyrics(n.song, n.artist, 0, null).catch(() => null);
+          }
+          return timeToVideo(ly2, cap, t.duration);
         }).catch(() => null);
         return json(res, data || { none: true });
+      }
+      // "late night drive, dark trap" -> songs picked by AI, found on YouTube
+      if (p === "/api/ai-mix") {
+        const prompt = String(q.get("q") || "").trim().slice(0, 200);
+        if (!prompt) return json(res, { error: "Say what kind of music you want" });
+        try {
+          const r = await friends.ai("queue", { prompt, n: 18 }); // a few spare: repeats and a 3rd song by one artist get dropped
+          const found = await Promise.all((r.tracks || []).map((t) => src.resolvePending({ source: "pending", q: `${t.artist} ${t.title}`, title: t.title, author: t.artist, duration: 0 }).catch(() => null)));
+          const seen = new Set(), per = {};
+          const tracks = found.filter((t) => { if (!t || seen.has(t.id)) return false; seen.add(t.id); const k = String(t.author).toLowerCase(); per[k] = (per[k] || 0) + 1; return per[k] <= 2; }).slice(0, 15);
+          return json(res, { kind: "collection", title: prompt, tracks });
+        } catch (e) {
+          return json(res, { error: { AI_OFF: "AI isn't set up on the server yet", AI_DAILY_LIMIT: "That's today's AI mixes used up. Try again tomorrow", SLOW_DOWN: "Slow down a little and try again", AI_REFUSED: "The AI won't make that one. Try other words" }[e.code] || "Couldn't make a mix right now" });
+        }
       }
       if (p === "/api/discover") {
         const kind = q.get("kind");

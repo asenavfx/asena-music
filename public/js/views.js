@@ -220,6 +220,16 @@ async function runSearch(q, src, opt = {}) {
     if (hit) $("artistTop").innerHTML = `<button class="artist-pill" data-artist="${esc(hit)}"><img src="${esc(thumbOf(tracks.find((t) => artistOf(t) === hit)))}" alt=""><span><small>Artist</small><b>${esc(hit)}</b></span>${icon("next")}</button>`;
   }
 }
+// AI mix: a sentence in, 15 songs out (picked on the relay, found on YouTube here)
+$("aiForm").onsubmit = (e) => { e.preventDefault(); const q = $("aiQ").value.trim(); if (q) aiMix(q); };
+async function aiMix(q, opt = {}) {
+  showSearch(`AI mix: "${q}"`, opt.replay ? opt : (o = {}) => aiMix(q, o));
+  $("results").innerHTML = skel(6);
+  let data;
+  try { data = await (await authed(`/api/ai-mix?q=${encodeURIComponent(q)}`)).json(); } catch { data = { error: "Couldn't reach the server" }; }
+  if (data.error) { $("results").innerHTML = `<div class="empty-note"><b>Hmm</b>${esc(data.error)}</div>`; return; }
+  showTracks(data.tracks || [], { title: q, kind: "AI mix" });
+}
 $("q").addEventListener("paste", () => setTimeout(() => { if (/^(https?:|spotify:)/.test($("q").value.trim())) $("searchForm").requestSubmit(); }, 0));
 let shown = [];
 function showTracks(tracks, coll) {
