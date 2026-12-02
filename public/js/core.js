@@ -131,7 +131,7 @@ function connect() {
 function pingBurst() { for (let i = 0; i < 6; i++) setTimeout(() => send({ type: "ping", t: Date.now() }), i * 250); }
 setInterval(() => { bestRtt = Infinity; pingBurst(); }, 25000);
 const hello = () => send({ type: "hello", name: myName, color: myColor, avatar: myAvatar, cid, hostKey, fid: store.get("am-fid", ""), handle: store.get("am-handle", ""), look: store.json("am-dancer", null) });
-const expectedPos = () => !S ? 0 : S.playing ? S.position + (serverNow() - S.serverTime) / 1000 * (S.current?.source === "sc" ? 1 : S.settings?.fx?.speed || 1) : S.position;
+const expectedPos = () => !S ? 0 : S.playing && !S.starting ? S.position + (serverNow() - S.serverTime) / 1000 * (S.current?.source === "sc" ? 1 : S.settings?.fx?.speed || 1) : S.position;
 function setSync(cls, text) { const el = $("sync"); if (!el) return; el.className = "sync " + cls; $("syncText").textContent = text; }
 
 // fetch with this tab's room token (the server answers /api/* only for people in the room)

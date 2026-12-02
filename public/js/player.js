@@ -115,7 +115,8 @@ const SCP = {
 };
 
 let active = null, loadedUid = null, loadedAt = 0, lastDrift = 0, stuckSince = 0, retried = null;
-const onEnded = () => { if (S?.current && loadedUid === S.current.uid) send({ type: "ended", uid: S.current.uid }); };
+const onEnded = () => { if (S?.current && loadedUid === S.current.uid) send({ type: "ended", uid: S.current.uid, len: active?.dur() || 0 }); };
+let startedSent = null;
 const onError = () => { if (S?.current && loadedUid === S.current.uid) send({ type: "error", uid: S.current.uid }); };
 
 function applySync(force) {
@@ -137,6 +138,12 @@ function applySync(force) {
     loadedUid = t.uid; loadedAt = Date.now(); A.load(t, want, S.playing); if (A === YTP) YTP.rate(roomSpeed()); return;
   }
   if (A === YTP) YTP.rate(roomSpeed());
+  // a new song: the room's clock waits for the first player to really start, so nobody skips the start to catch up
+  if (S.starting && S.playing) {
+    if (A.isPlaying()) { if (startedSent !== t.uid) { startedSent = t.uid; send({ type: "started", uid: t.uid, at: A.time() }); } }
+    else if (!A.isBusy() && Date.now() - loadedAt > 1500) A.play();
+    return;
+  }
   if (Date.now() - loadedAt < 1500) return;
   const tol = A === SCP ? 2 : 1.3;
   if (S.playing) {

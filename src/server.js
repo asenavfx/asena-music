@@ -188,7 +188,20 @@ function start(opts = {}) {
   }
   if (!saved.hostKey) setTimeout(save, 0);
 
-  const nowPos = () => room.playing ? room.position + (Date.now() - room.since) / 1000 * speedNow() : room.position;
+  // a new song's clock waits until a player has really started it (YouTube takes 1-3 s to load); otherwise every player
+  // starts "behind" and jumps ahead to catch up, cutting off the first seconds of every song
+  let starting = null; // { uid, timer }
+  const nowPos = () => room.playing && !starting ? room.position + (Date.now() - room.since) / 1000 * speedNow() : room.position;
+  function holdClock() {
+    clearTimeout(starting && starting.timer);
+    const c = room.current; if (!c || !room.playing) { starting = null; return; }
+    starting = { uid: c.uid, timer: setTimeout(() => startClock(c.uid, room.position), 6000) }; // nobody reported in: go anyway
+  }
+  function startClock(u, at) {
+    if (!starting || starting.uid !== u || room.current?.uid !== u) return;
+    clearTimeout(starting.timer); starting = null;
+    room.position = at; room.since = Date.now(); armEndTimer(); sync();
+  }
   const trackKey = (t) => t ? (t.source === "sc" ? "sc:" + t.url : "yt:" + t.id) : "";
   const cleanTrack = (t) => ({
     source: t.source, id: t.id, url: t.url, q: t.q, title: String(t.title || "").slice(0, 200),
@@ -228,7 +241,7 @@ function start(opts = {}) {
       type: "state",
       serverTime: Date.now(),
       current: room.current, queue: room.queue, history: room.history.slice(0, 60),
-      playing: room.playing, position: nowPos(), loading: room.loading,
+      playing: room.playing, position: nowPos(), loading: room.loading, starting: !!starting,
       fade: room.fade && room.current && room.fade.to === room.current.uid ? room.fade : null,
       upNext: (() => { const n = room.queue[0] || (room.current && radioPick && radioPick.for === room.current.uid && radioPick.t) || null; return n && n.source === "yt" ? { id: n.id, start: n.start || 0 } : null; })(),
       settings: publicSettings(c),
@@ -297,7 +310,7 @@ function start(opts = {}) {
   function armEndTimer() {
     clearTimeout(endTimer);
     const c = room.current;
-    if (!c || !room.playing || !c.duration) return;
+    if (!c || !room.playing || !c.duration || starting) return;
     const end = c.end && c.end < c.duration ? c.end : c.duration, fade = fadeOf(c);
     const cut = fade > 0 || end < c.duration; // ends early on purpose: switch right on time (no 4 s grace)
     const left = (end - fade - nowPos()) / speedNow();
@@ -308,7 +321,7 @@ function start(opts = {}) {
     if (room.current && !room.loading && room.current.source !== "pending") stats.record(room.current, uniqPeople(), nowPos());
     const token = ++playToken;
     votes = new Set(); likes = new Set();
-    clearTimeout(endTimer);
+    clearTimeout(endTimer); clearTimeout(starting && starting.timer); starting = null;
     if (room.current && room.current !== track) {
       room.history.unshift({ ...room.current, playedAt: Date.now() });
       room.history = room.history.slice(0, 100);
@@ -324,7 +337,7 @@ function start(opts = {}) {
       if (token !== playToken) return;
     }
     room.loading = false; room.playing = true; room.position = startAt; room.since = Date.now();
-    armEndTimer(); sync(); prefetch();
+    holdClock(); armEndTimer(); sync(); prefetch();
     setTimeout(() => { if (room.current === track) prepRadio(); }, 8000);
     // album cover, album, genre, year (for the player, Discord, and genre-based picks)
     if (!track.album && !track.noInfo) meta.info(track).then((i) => {
@@ -336,7 +349,7 @@ function start(opts = {}) {
       audioVersion(track, i).then((alt) => {
         if (!alt || room.current !== track || nowPos() > 20) return;
         Object.assign(track, { id: alt.id, uid: uid(), duration: alt.duration || track.duration, alt: true, audioOf: track.id });
-        room.position = 0; room.since = Date.now(); armEndTimer(); sync();
+        room.position = 0; room.since = Date.now(); holdClock(); armEndTimer(); sync();
       }).catch(() => {});
     }).catch(() => {});
   }
@@ -981,14 +994,22 @@ function start(opts = {}) {
           Object.assign(cur, { id: alt.id, uid: uid(), duration: alt.duration || cur.duration, alt: true });
           if (!/mzstatic/.test(cur.thumb || "")) cur.thumb = alt.thumb;
           system(`"${cur.title}" is blocked outside YouTube, so it's playing another upload of the same song`);
-          room.loading = false; room.playing = true; room.position = 0; room.since = Date.now(); armEndTimer();
+          room.loading = false; room.playing = true; room.position = 0; room.since = Date.now(); holdClock(); armEndTimer();
           return sync();
         }
+        case "started": {
+          // a player has really begun the new song: start the room's clock from where that player is
+          const at = Number(m.at);
+          if (starting && starting.uid === m.uid && Number.isFinite(at) && at >= room.position - 1 && at <= room.position + 6) startClock(m.uid, Math.max(room.position, at));
+          return;
+        }
         case "ended": {
-          // listeners can't skip: their "ended" only counts near the song's real end, or when nobody can control the music
+          // only near the song's real end: by the room's clock, or by the video's own length (when the listed length
+          // was wrong). A player that glitches mid-song used to skip it for everyone when that person was a DJ.
           const cur = room.current; if (!cur || cur.uid !== m.uid) return;
           const end = cur.end && cur.end < cur.duration ? cur.end : cur.duration;
-          if (ctl || (end ? nowPos() >= end - 5 : !anyControl())) trackEnded(m.uid);
+          const real = Number(m.len) > 0 ? Math.min(end || Infinity, Number(m.len)) : end;
+          if (real ? nowPos() >= real - 8 : (ctl || !anyControl())) trackEnded(m.uid);
           return;
         }
         case "duration":
@@ -1012,8 +1033,8 @@ function start(opts = {}) {
           if (!room.current) return next();
           if (!room.playing && !room.loading) { room.position = nowPos(); room.since = Date.now(); room.playing = true; armEndTimer(); }
           return sync();
-        case "pause": room.position = nowPos(); room.since = Date.now(); room.playing = false; clearTimeout(endTimer); return sync();
-        case "seek": room.position = Math.max(0, Number(m.to) || 0); room.since = Date.now(); armEndTimer(); return sync();
+        case "pause": room.position = nowPos(); room.since = Date.now(); room.playing = false; clearTimeout(endTimer); clearTimeout(starting && starting.timer); starting = null; return sync();
+        case "seek": clearTimeout(starting && starting.timer); starting = null; room.position = Math.max(0, Number(m.to) || 0); room.since = Date.now(); armEndTimer(); return sync();
         case "skip": return next();
         case "fx": {
           const f = m.fx || {}, num = (v, a, b) => Math.max(a, Math.min(b, Number(v)));
