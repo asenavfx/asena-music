@@ -1,7 +1,7 @@
 {
   "name": "asena-music",
   "productName": "Asena Music",
-  "version": "3.18.3",
+  "version": "3.18.5",
   "description": "Asena Music: a listening room. Everyone hears the same song at the same time.",
   "author": "Asena",
   "license": "GPL-3.0-or-later",
@@ -16,8 +16,7 @@
     "cloudflared": "^0.7.1",
     "electron-updater": "^6.8.11",
     "qrcode": "^1.5.4",
-    "ws": "^8.18.0",
-    "yt-search": "^2.13.1"
+    "ws": "^8.18.0"
   },
   "devDependencies": {
     "electron": "^33.4.11",

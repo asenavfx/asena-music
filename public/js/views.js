@@ -368,6 +368,8 @@ document.addEventListener("click", (e) => {
   send({ type: "follow", name: b.dataset.follow, image: b.dataset.img, on });
   b.classList.toggle("on", on); b.innerHTML = on ? icon("check") + "Following" : icon("plus") + "Follow";
 });
+// an artist's releases, shown right under their name so albums are one click away
+const albumShelf = (title, list) => list.length ? `<div class="section" style="margin-top:22px"><div class="section-head"><h2 class="h2">${title}</h2></div><div class="shelf">${list.map((al) => `<button class="card tcard" data-album="${al.id}"><div class="cover"><img src="${esc(al.art)}" alt="" loading="lazy"></div><div class="t">${esc(al.name)}</div><div class="s">${esc(al.year)} · ${esc(al.kind)}</div></button>`).join("")}</div></div>` : "";
 async function openArtist(name, opt = {}) {
   if (!name) return;
   go("discover"); showSearch("Artist", opt.replay ? opt : (o = {}) => openArtist(name, o));
@@ -380,10 +382,10 @@ async function openArtist(name, opt = {}) {
   $("artistTop").innerHTML = `<div class="artist-head">${a.image ? `<img class="pic" src="${esc(a.image)}" alt="">` : `<div class="pic"></div>`}
     <div style="min-width:0"><small>Artist${a.genre ? " · " + esc(a.genre) : ""}</small><h1 class="h1">${esc(a.name)}</h1><span class="muted" style="font-size:.85rem">${a.subs ? esc(a.subs) + " · " : ""}${a.popular.length} popular songs${a.albums.length ? " · " + a.albums.length + " releases" : ""}</span>
     <div class="acts">${followBtn(a.name, a.image)}${can() ? `<button class="btn primary" data-coll="now">${icon("play")}Play popular</button><button class="btn" data-coll="shuffle">${icon("shuffle")}Shuffle in</button>` : ""}${a.popular[0] ? `<button class="btn" data-radio="${k}">${icon("radio")}Artist radio</button>` : ""}</div></div></div>
+    ${albumShelf("Albums", a.albums.filter((al) => al.kind === "Album"))}${albumShelf("Singles & EPs", a.albums.filter((al) => al.kind !== "Album"))}
     <div class="section-head" style="margin-top:22px"><h2 class="h2">Popular</h2></div>`;
   $("results").innerHTML = a.popular.map((t, i) => `<div class="row">${trackRow(t, i)}</div>`).join("") || `<div class="empty-note">No songs found on YouTube.</div>`;
-  $("artistMore").innerHTML = (a.albums.length ? `<div class="section"><div class="section-head"><h2 class="h2">Albums & singles</h2></div><div class="shelf">${a.albums.map((al) => `<button class="card tcard" data-album="${al.id}"><div class="cover"><img src="${esc(al.art)}" alt="" loading="lazy"></div><div class="t">${esc(al.name)}</div><div class="s">${esc(al.year)} · ${esc(al.kind)}</div></button>`).join("")}</div></div>` : "")
-    + (a.similar.length ? `<div class="section"><div class="section-head"><h2 class="h2">Fans also like</h2></div><div class="chips-row">${a.similar.map((s) => `<button class="chip-artist" data-artist="${esc(s.name)}"><img src="${esc(s.thumb)}" alt="">${esc(s.name)}</button>`).join("")}</div></div>` : "");
+  $("artistMore").innerHTML = (a.similar.length ? `<div class="section"><div class="section-head"><h2 class="h2">Fans also like</h2></div><div class="chips-row">${a.similar.map((s) => `<button class="chip-artist" data-artist="${esc(s.name)}"><img src="${esc(s.thumb)}" alt="">${esc(s.name)}</button>`).join("")}</div></div>` : "");
 }
 document.addEventListener("click", (e) => {
   const r = e.target.closest("[data-radio]"); if (r) { const t = T.get(r.dataset.radio); if (t) moreLike(t); return; }

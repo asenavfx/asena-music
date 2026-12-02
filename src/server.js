@@ -18,6 +18,34 @@ const ytb = require("./ytbridge");
 const { createMeta, genreKey } = require("./meta");
 const { createRelay } = require("./relay");
 const { RELAY_HOST_RE } = require("./config");
+const yts = require("./youtube");
+const lyricsync = require("./lyricsync");
+
+/**
+ * Line the lyrics up with this video using its captions. ly: lrclib result (or null), cap: the video's captions
+ * (or null), dur: the video's length. Lyrics timed here have duration = video length and aligned = true, so the
+ * player uses them as they are (no speed/offset guessing).
+ */
+function timeToVideo(ly, cap, dur) {
+  if (!cap || !cap.words.length) return ly;
+  const aligned = (synced, via) => ({ ...(ly || {}), synced, duration: dur, songLen: dur, tempoHint: null, aligned: true, via });
+  if (ly && ly.synced) {
+    const rows = ly.synced.split("\n").map((l) => l.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/)).filter(Boolean);
+    const times = lyricsync.fitSynced(rows.map((m) => +m[1] * 60 + +m[2]), rows.map((m) => m[3]), cap.words);
+    return times ? aligned(lyricsync.lrc(times, rows.map((m) => m[3])), "lrclib.net, timed to this video") : ly;
+  }
+  if (ly && ly.plain) {
+    const lines = ly.plain.split("\n").map((x) => x.trim()).filter(Boolean);
+    const times = lyricsync.alignLines(lines, cap.words);
+    return times ? aligned(lyricsync.lrc(times, lines), "lrclib.net, timed to this video") : ly;
+  }
+  // no lyrics anywhere: the video's own captions are the lyrics (auto captions only if they caught enough words)
+  if (cap.kind === "manual" || cap.words.length >= 40) {
+    return { synced: lyricsync.lrc(cap.lines.map((l) => l.t), cap.lines.map((l) => l.text)), plain: null, title: "", artist: "",
+      duration: dur, songLen: dur, tempoHint: null, aligned: true, via: cap.kind === "manual" ? "YouTube subtitles" : "YouTube auto captions" };
+  }
+  return ly;
+}
 
 // one bad message or a failed lookup must never take the whole room down
 process.on("uncaughtException", (e) => console.error("uncaught:", e && e.stack || e));
@@ -49,6 +77,15 @@ function start(opts = {}) {
   const DB = path.join(dataDir, "room.json");
   const stats = createStats(dataDir);
   const meta = createMeta(dataDir);
+  // Spotify gives no per-song covers: the album cover from Apple, else Spotify's own cover for that song (both cached)
+  const fillArt = async (tracks) => {
+    for (let i = 0; i < tracks.length; i += 6) await Promise.all(tracks.slice(i, i + 6).map(async (t) => {
+      if (t.thumb) return;
+      const inf = await meta.info(t).catch(() => null);
+      const art = inf?.art || (t.spId ? await src.spotifyArt(t.spId) : "");
+      if (art) { t.thumb = art; t.art = art; }
+    }));
+  };
   const log = opts.log || console.log;
 
   // old chat pictures are cleared after a week
@@ -533,24 +570,32 @@ function start(opts = {}) {
     try {
       if (/^\/api\/(search|lyrics|discover|artist|album|info)$/.test(p) && !tokenOk(req.headers["x-token"])) return json(res, { error: "Join the room first" }, 403);
       if (p === "/api/search") {
-        try { return json(res, await src.lookup(q.get("q"), q.get("source"), q.get("all") !== "1")); }
+        try { const r = await src.lookup(q.get("q"), q.get("source"), q.get("all") !== "1"); if (r && r.tracks) await fillArt(r.tracks.slice(0, 50)); return json(res, r); }
         catch (e) { return json(res, { error: e.message || "Search failed" }); }
       }
       if (p === "/api/lyrics") {
-        const key = [q.get("title"), q.get("artist"), q.get("duration")].join("|");
+        const vid = /^[\w-]{11}$/.test(q.get("id") || "") ? q.get("id") : "";
+        const key = [q.get("title"), q.get("artist"), q.get("duration"), vid].join("|");
         const t = { title: q.get("title") || "", author: q.get("artist") || "", duration: Number(q.get("duration")) || 0 };
-        // the real song (name, artist, length) from the album lookup makes the match exact
-        const data = await cached(lyricCache, key, 6 * 3600e3, async () => src.lyrics(t.title, t.author, t.duration, await meta.info(t).catch(() => null))).catch(() => null);
+        const data = await cached(lyricCache, key, 6 * 3600e3, async () => {
+          // the real song (name, artist, length) from the album lookup makes the match exact
+          const [ly, cap] = await Promise.all([
+            meta.info(t).catch(() => null).then((inf) => src.lyrics(t.title, t.author, t.duration, inf)).catch(() => null),
+            vid ? yts.captions(vid).catch(() => null) : null,
+          ]);
+          return timeToVideo(ly, cap, t.duration);
+        }).catch(() => null);
         return json(res, data || { none: true });
       }
       if (p === "/api/discover") {
         const kind = q.get("kind");
         try {
           if (kind === "genres") return json(res, src.GENRES.map(([key, name]) => ({ key, name })));
-          if (kind === "genre") return json(res, await cached(discoverCache, "g:" + q.get("g"), 3600e3, () => src.genre(q.get("g"))));
+          if (kind === "genre") { const r = await cached(discoverCache, "g:" + q.get("g"), 3600e3, () => src.genre(q.get("g"))); await fillArt(r.tracks.slice(0, 50)); return json(res, r); }
           if (kind === "trending") {
             const r = await cached(discoverCache, "trending", 3600e3, () => src.trending());
             if (!r.youtube.length || !r.spotify.length) discoverCache.delete("trending"); // don't keep an empty chart for an hour
+            await fillArt(r.spotify);
             return json(res, r);
           }
           if (kind === "foryou") {
@@ -574,8 +619,7 @@ function start(opts = {}) {
               Promise.all(keys.map((k) => cached(discoverCache, "g:" + k, 3600e3, () => src.genre(k)).then((r) => ({ k, r })).catch(() => null))),
               Promise.all(artists.map((a) => cached(discoverCache, "ar:" + a.seed.id, 3600e3, () => src.recommend([a.seed], new Set([a.seed.id]), 14)).then((tracks) => ({ a, tracks })).catch(() => null))),
             ]);
-            // Spotify gives no per-song covers: borrow album covers (cached after the first time)
-            for (const x of gs) if (x) { x.tracks = x.r.tracks.slice().sort(() => Math.random() - 0.5).slice(0, 14); for (let i = 0; i < x.tracks.length; i += 5) await Promise.all(x.tracks.slice(i, i + 5).map(async (t) => { if (t.thumb) return; const inf = await meta.info(t).catch(() => null); if (inf) { t.thumb = inf.art; t.art = inf.art; } })); }
+            for (const x of gs) if (x) { x.tracks = x.r.tracks.slice().sort(() => Math.random() - 0.5).slice(0, 14); await fillArt(x.tracks); }
             for (const x of gs) if (x && x.r.tracks.length) shelves.push({ title: "More " + x.r.title, sub: "Because you play a lot of " + x.r.title, genre: x.k, tracks: x.tracks });
             for (const x of as) if (x && x.tracks.length) shelves.push({ title: "Because you played " + x.a.name, sub: "Similar artists, not the same one ten times", artist: x.a.name, tracks: x.tracks.filter((t) => !heard.has(t.id)).slice(0, 12) });
             // new music: this week's releases (Spotify New Music Friday) and new albums from artists you follow
@@ -586,7 +630,7 @@ function start(opts = {}) {
             ]);
             if (nmf && nmf.tracks?.length) {
               const nt = nmf.tracks.slice(0, 14);
-              for (let i = 0; i < nt.length; i += 5) await Promise.all(nt.slice(i, i + 5).map(async (t) => { if (t.thumb) return; const inf = await meta.info(t).catch(() => null); if (inf) { t.thumb = inf.art; t.art = inf.art; } }));
+              await fillArt(nt);
               shelves.unshift({ title: "New this week", sub: "Fresh releases, updated every Friday", tracks: nt, link: "https://open.spotify.com/playlist/37i9dQZF1DX4JAvHpjipBk" });
             }
             const yourArtists = [...fol.map((f) => ({ name: f.name, thumb: f.image, followed: true })), ...taste.artists.map((a) => ({ name: a.name, thumb: a.seed.thumb }))]
@@ -597,7 +641,7 @@ function start(opts = {}) {
             const all = await cached(discoverCache, "transitions", 12 * 3600e3, () => src.transitions());
             const w = (p) => Math.log10(10 + (p.saves || 0)) * Math.random(); // popular lists come up more, all get a turn
             const page = [...all.pairs].sort((x, y) => w(y) - w(x)).slice(0, 18).map((p) => ({ ...p, a: { ...p.a }, b: { ...p.b } }));
-            for (let i = 0; i < page.length; i += 6) await Promise.all(page.slice(i, i + 6).flatMap((p) => [p.a, p.b]).map(async (t) => { if (t.thumb) return; const inf = await meta.info(t).catch(() => null); if (inf) { t.thumb = inf.art; t.art = inf.art; } }));
+            await fillArt(page.flatMap((p) => [p.a, p.b]));
             return json(res, { pairs: page, total: all.pairs.length, lists: all.lists });
           }
           if (kind === "transitionList") {
@@ -1019,7 +1063,7 @@ function start(opts = {}) {
           if (!room.current) return;
           const k = trackKey(room.current);
           if (m.reset) delete lyricSync[k];
-          else lyricSync[k] = { offset: Math.max(-120, Math.min(120, Number(m.offset) || 0)), rate: Math.max(0.5, Math.min(2, Number(m.rate) || 1)), by: c.name };
+          else lyricSync[k] = { offset: Math.max(-120, Math.min(120, Number(m.offset) || 0)), rate: Math.max(0.5, Math.min(2, Number(m.rate) || 1)), by: c.name, ...(m.v === 2 ? { v: 2 } : {}) };
           return sync();
         }
         // ---- playlists ----
@@ -1210,4 +1254,4 @@ function start(opts = {}) {
   });
 }
 
-module.exports = { start };
+module.exports = { start, timeToVideo };

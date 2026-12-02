@@ -1,6 +1,6 @@
 // Turns whatever someone types or pastes into playable tracks.
 // YouTube (search, video, playlist) · Spotify (track, album, playlist) · SoundCloud (search, track)
-const yts = require("yt-search");
+const yts = require("./youtube");
 
 const UA = { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36", "accept-language": "en-US,en" };
 
@@ -39,9 +39,9 @@ const yt = (id, title, author, duration, thumb) => ({
 });
 
 // A track we know the name of but haven't found on YouTube yet (Spotify songs).
-const pending = (title, author, duration, thumb) => ({
+const pending = (title, author, duration, thumb, spId) => ({
   source: "pending", q: `${author} ${title}`.trim(), title: decode(title), author: decode(author),
-  duration: toSec(duration), thumb: thumb || "",
+  duration: toSec(duration), thumb: thumb || "", ...(spId ? { spId } : {}),
 });
 
 // ---------- YouTube ----------
@@ -128,9 +128,17 @@ async function spotify({ kind, id }) {
     return { title: e.name, tracks: [pending(e.name || e.title, artist, Math.round((e.duration || 0) / 1000), cover)] };
   }
   const tracks = (e.trackList || []).filter((t) => t.isPlayable !== false)
-    .map((t) => pending(t.title, t.subtitle, Math.round((t.duration || 0) / 1000), kind === "album" ? cover : ""));
+    .map((t) => pending(t.title, t.subtitle, Math.round((t.duration || 0) / 1000), kind === "album" ? cover : "", String(t.uri || "").split(":").pop()));
   if (!tracks.length) throw new Error("That Spotify " + kind + " looks empty");
   return { title: e.name || "Spotify " + kind, tracks };
+}
+
+// A Spotify song's cover (playlists don't include them): Spotify's oEmbed, cached
+const spArt = new Map();
+function spotifyArt(id) {
+  if (!/^[A-Za-z0-9]{10,30}$/.test(id || "")) return Promise.resolve("");
+  if (!spArt.has(id)) spArt.set(id, get(`https://open.spotify.com/oembed?url=https://open.spotify.com/track/${id}`, "json", 8000, 1).then((o) => o.thumbnail_url || "").catch(() => { spArt.delete(id); return ""; }));
+  return spArt.get(id);
 }
 
 // Find the best YouTube match for a Spotify song
@@ -455,4 +463,4 @@ async function transitions() {
   return data;
 }
 
-module.exports = { transitions, lookup, resolvePending, related, lyrics, get, recommend, genre, trending, gifs, GENRES, ytSearch, ytMix, ytVideo };
+module.exports = { spotifyArt, transitions, lookup, resolvePending, related, lyrics, get, recommend, genre, trending, gifs, GENRES, ytSearch, ytMix, ytVideo };

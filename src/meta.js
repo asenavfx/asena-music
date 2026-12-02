@@ -3,7 +3,7 @@
 // Covers and albums come from the free iTunes Search API (no key). Results are cached on disk.
 const fs = require("fs");
 const path = require("path");
-const yts = require("yt-search");
+const yts = require("./youtube");
 const src = require("./sources");
 
 const TEMPO = /\b(slowed|reverb|sped\s*up|speed\s*up|nightcore|daycore|8d|bass\s*boosted|super\s*slowed|ultra\s*slowed|pitched)\b/i;
@@ -108,7 +108,7 @@ function createMeta(dataDir) {
     const alb = albums.filter((a) => norm(a.artistName) === na || norm(a.artistName).includes(na))
       .filter((a) => { const k = norm(a.collectionName.replace(/\(.*?\)|- (Single|EP)$/g, "")); if (albumSeen.has(k)) return false; albumSeen.add(k); return true; })
       .sort((a, b) => (b.trackCount > 3) - (a.trackCount > 3) || String(b.releaseDate).localeCompare(String(a.releaseDate)))
-      .slice(0, 16).map((a) => ({ id: a.collectionId, name: a.collectionName.replace(/ - (Single|EP)$/, ""), kind: / - Single$/.test(a.collectionName) ? "Single" : / - EP$/.test(a.collectionName) ? "EP" : "Album", year: (a.releaseDate || "").slice(0, 4), art: big(a.artworkUrl100), count: a.trackCount }));
+      .slice(0, 40).map((a) => ({ id: a.collectionId, name: a.collectionName.replace(/ - (Single|EP)$/, ""), kind: / - Single$/.test(a.collectionName) ? "Single" : / - EP$/.test(a.collectionName) ? "EP" : "Album", year: (a.releaseDate || "").slice(0, 4), art: big(a.artworkUrl100), count: a.trackCount }));
     // similar artists: other artists in a YouTube mix started from their top song
     let similar = [];
     if (popular[0]) {
@@ -119,7 +119,8 @@ function createMeta(dataDir) {
     }
     const genre = albums.find((a) => norm(a.artistName) === na)?.primaryGenreName || "";
     const v = { name: ch && norm(cleanArtist(ch.name)) === na ? cleanArtist(ch.name) : name, image: ch?.image || ch?.thumbnail || popular[0]?.thumb || "", subs: ch?.subCountLabel || "", genre, popular, albums: alb, similar };
-    artistCache.set(norm(name), { at: Date.now(), v }); if (artistCache.size > 500) artistCache.delete(artistCache.keys().next().value);
+    if (similar.length || !popular[0]) artistCache.set(norm(name), { at: Date.now(), v }); // a failed mix shouldn't stick for 6 hours
+    if (artistCache.size > 500) artistCache.delete(artistCache.keys().next().value);
     return v;
   }
 

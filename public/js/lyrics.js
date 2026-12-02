@@ -17,7 +17,7 @@ async function loadLyrics(t) {
   renderLyTools();
   if (t.source === "pending") return;
   let data = null;
-  try { data = await (await authed(`/api/lyrics?title=${encodeURIComponent(t.title)}&artist=${encodeURIComponent(t.author || "")}&duration=${t.duration || 0}`)).json(); } catch {}
+  try { data = await (await authed(`/api/lyrics?title=${encodeURIComponent(t.title)}&artist=${encodeURIComponent(t.author || "")}&duration=${t.duration || 0}${t.source === "yt" ? "&id=" + encodeURIComponent(t.id) : ""}`)).json(); } catch {}
   if (LY.key !== key) return;
   if (!data || data.none) {
     $("lyrics").innerHTML = `<div class="empty-note"><b>No lyrics found</b>Instrumental, or not in the lyrics library yet.</div>`;
@@ -28,7 +28,7 @@ async function loadLyrics(t) {
     LY.lines = data.synced.split("\n").map((l) => { const m = l.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/); return m ? { t: +m[1] * 60 + +m[2], text: m[3].trim() } : null; })
       .filter(Boolean).map((l) => ({ ...l, text: l.text || "♪" }));
     $("lyrics").innerHTML = LY.lines.map((l, i) => `<div class="ly" data-li="${i}"><span class="w">${esc(l.text)}</span></div>`).join("") +
-      `<div class="ly-src">${esc(data.artist)}, ${esc(data.title)} · lrclib.net</div>`;
+      `<div class="ly-src">${data.artist ? `${esc(data.artist)}, ${esc(data.title)} · ` : ""}${esc(data.via || "lrclib.net")}</div>`;
   } else {
     // only unsynced lyrics: spread the lines over the song (longer lines get more time), so they still move along
     // and Tap to sync can fine-tune them like any synced lyrics
@@ -44,10 +44,12 @@ async function loadLyrics(t) {
 }
 
 /* ---------- timing ---------- */
-function localSyncKey() { return "am-ly:" + lyKey(S?.current); }
+// v2: lyrics timed to this video. Syncs saved against the old timing would push them off again, so they're kept apart.
+function localSyncKey() { return "am-ly:" + lyKey(S?.current) + (LY.meta?.aligned ? ":v2" : ""); }
 function autoSync() {
   const t = S?.current, vid = t?.duration || active?.dur() || 0;
   const tempoWord = LY.meta?.tempoHint || /slowed|sped\s*up|speed\s*up|nightcore|daycore|reverb/i.test(t?.title || "");
+  if (LY.meta?.aligned) return { offset: 0, rate: 1, why: "timed to this video" }; // already matched to this upload's own words
   if (!LY.dur || !vid) return { offset: 0, rate: 1, why: "" };
   const ratio = LY.dur / vid;
   if (tempoWord) {
@@ -64,14 +66,14 @@ function autoSync() {
   return { offset: 0, rate: 1, why: "" };
 }
 function syncParams() {
-  if (S?.lyricSync) return { ...S.lyricSync, src: "room" };
+  if (S?.lyricSync && (!LY.meta?.aligned || S.lyricSync.v === 2)) return { ...S.lyricSync, src: "room" };
   const local = store.json(localSyncKey(), null);
   if (local) return { ...local, src: "you" };
   return { ...autoSync(), src: "auto" };
 }
 function saveSync(offset, rate) {
   offset = Math.round(offset * 100) / 100; rate = Math.round(rate * 1000) / 1000;
-  if (can()) send({ type: "lyricSync", offset, rate });
+  if (can()) send({ type: "lyricSync", offset, rate, ...(LY.meta?.aligned ? { v: 2 } : {}) });
   else store.set(localSyncKey(), JSON.stringify({ offset, rate }));
   LY.idx = -2; renderLyTools();
 }
