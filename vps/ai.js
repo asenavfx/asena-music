@@ -49,6 +49,7 @@ function createAI({ dataDir, log = () => {} }) {
     const model = MODELS[kind];
     const r = await api().messages.create({
       model, max_tokens: maxTokens, system,
+      thinking: { type: "disabled" }, // it used up the token limit before answering, and made mixes slow
       messages: [{ role: "user", content }],
       output_config: { effort: "low", format: { type: "json_schema", schema } },
     });

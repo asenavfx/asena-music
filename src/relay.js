@@ -40,7 +40,7 @@ function createRelay({ dataDir, getCode, log = () => {}, onChange = () => {} }) 
     base = await pickBase(retry > 2);
     if (!wanted || ws) return;
     const url = base.replace(/^http/, "ws") + `/_host?v=1&code=${code()}&token=${cfg.token}`;
-    const w = new WebSocket(url, { handshakeTimeout: 10000, perMessageDeflate: false });
+    const w = new WebSocket(url, { handshakeTimeout: 10000, perMessageDeflate: { threshold: 512 } });
     ws = w;
     let alive = true;
     const beat = setInterval(() => { if (!alive) return w.terminate(); alive = false; try { w.ping(); } catch {} }, 25e3);

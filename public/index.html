@@ -14,8 +14,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Asena Music">
 <link rel="preload" href="/fonts/SchibstedGrotesk-400_800.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/looks.css">
-<link rel="stylesheet" href="/css/app.css">
+<style>
+  html { background: #0b0b0a; }
+  #boot { position: fixed; inset: 0; z-index: 100000; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; background: #0b0b0a; color: #ece8df; font: 600 17px/1.5 system-ui, sans-serif; text-align: center; }
+  #boot small { font-weight: 400; font-size: 14px; opacity: .65; max-width: 34ch; }
+  #boot i { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(236,232,223,.2); border-top-color: #ece8df; animation: boot 1s linear infinite; }
+  #boot button { font: inherit; font-size: 15px; padding: 10px 20px; border: 0; border-radius: 10px; background: #ece8df; color: #0b0b0a; cursor: pointer; }
+  @keyframes boot { to { transform: rotate(1turn); } }
+</style>
 <script>
   // apply the saved look before the first paint
   try { let l = localStorage.getItem("am-look");
@@ -27,6 +33,14 @@
 <script type="importmap">{ "imports": { "three": "/vendor/three.module.min.js" } }</script>
 </head>
 <body class="novideo">
+<!-- shown from the first moment until the app has really started (main.js removes it), so a slow connection is never a black page -->
+<div id="boot" role="status"><i></i><span>Connecting to the room…</span><small id="bootHint"></small></div>
+<script>
+  setTimeout(() => { const h = document.getElementById("bootHint"); if (h) h.textContent = "The connection is slow. Still loading…"; }, 6000);
+  setTimeout(() => { const b = document.getElementById("boot"); if (!b) return; const x = document.createElement("button"); x.textContent = "Try again"; x.onclick = () => location.reload(); b.appendChild(x); }, 15000);
+</script>
+<link rel="stylesheet" href="/css/looks.css">
+<link rel="stylesheet" href="/css/app.css">
 <a class="skip" href="#main">Skip to content</a>
 
 <div class="bg" aria-hidden="true">
@@ -382,8 +396,9 @@
 <script>
   (() => {
     const n = +sessionStorage.getItem("am-boot") || 0, retry = () => { if (n < 6) { sessionStorage.setItem("am-boot", n + 1); setTimeout(() => location.reload(), 1500 + n * 1500); } };
-    if (typeof connect !== "function" || typeof renderListen !== "function") retry(); // a script didn't load
-    else sessionStorage.removeItem("am-boot");
+    if (!window.amStarted) return retry(); // a script didn't load, or stopped half way
+    sessionStorage.removeItem("am-boot");
+    document.getElementById("boot").remove();
   })();
 </script>
 </body>

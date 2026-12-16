@@ -13,6 +13,7 @@ const src = require("./sources");
 const { DiscordPresence } = require("./discord");
 const { createStats } = require("./stats");
 const { createFriends } = require("./friends");
+const { createStatic, MIME } = require("./static");
 const { createGoogle } = require("./google");
 const ytb = require("./ytbridge");
 const { createMeta, genreKey } = require("./meta");
@@ -554,7 +555,7 @@ function start(opts = {}) {
   }
 
   // ---------------- HTTP ----------------
-  const MIME = { ".webmanifest": "application/manifest+json", ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json", ".woff2": "font/woff2", ".jpg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
+  const files = createStatic(PUBLIC);
   const imgCache = new Map(), lyricCache = new Map(), discoverCache = new Map();
   const json = (res, obj, code = 200) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
   const cached = (map, key, ms, fn) => {
@@ -815,7 +816,7 @@ function start(opts = {}) {
       if (p === "/api/img") {
         const u = q.get("u") || "";
         let host; try { const x = new URL(u); if (x.protocol !== "https:") throw 0; host = x.hostname; } catch { return json(res, {}, 400); }
-        if (!/(^|\.)(ytimg\.com|sndcdn\.com|scdn\.co|spotifycdn\.com)$/.test(host)) return json(res, {}, 403);
+        if (!/(^|\.)(ytimg\.com|sndcdn\.com|scdn\.co|spotifycdn\.com|mzstatic\.com)$/.test(host)) return json(res, {}, 403);
         if (!imgCache.has(u)) {
           const r = await fetch(u, { signal: AbortSignal.timeout(10000) });
           const type = r.headers.get("content-type") || "image/jpeg";
@@ -834,11 +835,11 @@ function start(opts = {}) {
         res.writeHead(200, { "content-type": "image/svg+xml" });
         return res.end(svg);
       }
-      let file = path.normalize(path.join(PUBLIC, p === "/" ? "index.html" : decodeURIComponent(p)));
-      if (!(file === PUBLIC || file.startsWith(PUBLIC + path.sep)) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(PUBLIC, "index.html");
-      const ext = path.extname(file);
-      res.writeHead(200, { "content-type": MIME[ext] || "application/octet-stream", "cache-control": ext === ".woff2" || file.includes("/brand/") ? "max-age=604800" : "no-cache" });
-      fs.createReadStream(file).pipe(res);
+      const want = p === "/" ? "/index.html" : decodeURIComponent(p);
+      const file = files.load(want);
+      // a missing script or stylesheet is a 404, not the page again (that "worked" and left the room black)
+      if (!file && path.extname(want)) return json(res, { error: "Not found" }, 404);
+      files.send(req, res, file || files.load("/index.html"), q.get("v"));
     } catch (e) {
       json(res, { error: e.message }, 500);
     }
@@ -1029,7 +1030,7 @@ function start(opts = {}) {
           const cur = room.current; if (!cur || cur.uid !== m.uid) return;
           const end = cur.end && cur.end < cur.duration ? cur.end : cur.duration;
           const real = Number(m.len) > 0 ? Math.min(end || Infinity, Number(m.len)) : end;
-          if (real ? nowPos() >= real - 8 : (ctl || !anyControl())) trackEnded(m.uid);
+          if (real ? nowPos() >= real - 3 : (ctl || !anyControl())) trackEnded(m.uid);
           return;
         }
         case "duration":

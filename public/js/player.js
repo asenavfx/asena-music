@@ -1,15 +1,21 @@
 "use strict";
 /* Asena Music · players (YouTube + SoundCloud), sync, poster/video, volume, visualizer */
 
+// a script that fails to load (bad connection) is tried again, so the room doesn't stay silent
+function loadScript(src, ok) {
+  const s = document.createElement("script"); s.src = src; s.onload = ok || null;
+  s.onerror = () => { s.remove(); setTimeout(() => loadScript(src, ok), 4000); };
+  document.head.appendChild(s);
+}
 function makeYT(elId) { return {
-  p: null, ready: false, st: -1, mul: 1, el: elId,
+  p: null, ready: false, st: -1, mul: 1, el: elId, played: false,
   make() {
     this.p = new YT.Player(this.el, {
       playerVars: { controls: 0, disablekb: 1, rel: 0, modestbranding: 1, playsinline: 1, iv_load_policy: 3, fs: 0, origin: location.origin },
       events: {
         onReady: () => { this.ready = true; applyVolume(); if (this === YTP) applySync(true); else this.p.getIframe().classList.add("fading"); },
         onStateChange: (e) => {
-          this.st = e.data;
+          this.st = e.data; if (e.data === 1) this.played = true;
           if (this !== YTP) { if (preload && preload.P === this && e.data === 1 && !preload.ready) { this.p.pauseVideo(); this.p.seekTo(preload.start, true); preload.ready = true; } return; } if (e.data === 0) onEnded(); if (e.data === 1) $("tap").hidden = true; },
         onError: () => { if (this === YTP) onError(); },
       },
@@ -17,7 +23,7 @@ function makeYT(elId) { return {
   },
   init() {
     window.onYouTubeIframeAPIReady = () => this.make();
-    const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(s);
+    loadScript("https://www.youtube.com/iframe_api");
   },
   load(t, at, play) { play ? this.p.loadVideoById({ videoId: t.id, startSeconds: at }) : this.p.cueVideoById({ videoId: t.id, startSeconds: at }); },
   play() { this.p?.playVideo(); }, pause() { this.p?.pauseVideo(); }, stop() { try { this.p?.stopVideo(); } catch {} },
@@ -38,6 +44,10 @@ function secondYT() {
 // The next song loads early on the spare player (muted, paused at its start), so the switch is instant.
 let preload = null;
 const spare = () => (YTP === YT2 ? YTP_FIRST : YT2);
+// A browser won't start a player that has never played while its tab is in the background: it waits until you come
+// back. So only switch to the spare once it has really played; otherwise the player that's going takes the next song.
+const spareWorks = () => { const P = spare(); return !!(P && P.ready && P.played); };
+function dropPreload() { if (preload) { preload.P.stop(); preload = null; } }
 function preloadNext() {
   const n = S.upNext, cur = S.current;
   if (!n || !cur || cur.source !== "yt" || !S.playing || active !== YTP || fading) return;
@@ -74,9 +84,7 @@ const roomSpeed = () => (S && S.settings && S.settings.fx && S.settings.fx.speed
 const SCP = {
   w: null, ready: false, apiLoaded: false, playing: false, pos: 0, posAt: 0, d: 0, pendingLoad: null,
   init() {
-    const s = document.createElement("script"); s.src = "https://w.soundcloud.com/player/api.js";
-    s.onload = () => { this.apiLoaded = true; if (this.pendingLoad) this.load(...this.pendingLoad); };
-    document.head.appendChild(s);
+    loadScript("https://w.soundcloud.com/player/api.js", () => { this.apiLoaded = true; if (this.pendingLoad) this.load(...this.pendingLoad); });
   },
   opts: "&visual=true&hide_related=true&show_comments=false&show_reposts=false&show_teaser=false&buying=false&sharing=false&download=false&single_active=false",
   load(t, at, play) {
@@ -114,7 +122,7 @@ const SCP = {
   vol(v) { this.w?.setVolume(v); },
 };
 
-let active = null, loadedUid = null, loadedAt = 0, lastDrift = 0, stuckSince = 0, retried = null;
+let active = null, loadedUid = null, loadedAt = 0, lastDrift = 0, stuckSince = 0, idleSince = 0, retried = null;
 const onEnded = () => { if (S?.current && loadedUid === S.current.uid) send({ type: "ended", uid: S.current.uid, len: active?.dur() || 0 }); };
 let startedSent = null;
 const onError = () => { if (S?.current && loadedUid === S.current.uid) send({ type: "error", uid: S.current.uid }); };
@@ -131,11 +139,12 @@ function applySync(force) {
   if (loadedUid !== t.uid) {
     // this song started by fading in: keep the last one going on the other player while it fades out
     const f = S.fade && S.fade.to === t.uid && Date.now() - (S.fade.at || 0) < 4000 + S.fade.secs * 1000 ? S.fade.secs : 0;
-    if (f && A === YTP && active === YTP && YTP.isPlaying() && YT2 && YT2.ready && YTP_FIRST.ready && S.playing) { crossTo(t, want, f); return; }
+    if (f && A === YTP && active === YTP && YTP.isPlaying() && spareWorks() && S.playing) { crossTo(t, want, f); return; }
     // no crossfade, but the next song is already loaded on the spare player: switch to it at once
-    if (A === YTP && active === YTP && preload && preload.id === t.id && preload.P.ready && S.playing && !fading) { crossTo(t, want, 0); return; }
+    if (A === YTP && active === YTP && preload && preload.id === t.id && preload.ready && S.playing && !fading) { crossTo(t, want, 0); return; }
     if (fading) { clearInterval(fading); fading = null; for (const P of [YTP_FIRST, YT2]) if (P && P !== YTP) { P.stop(); P.mul = 1; } YTP.mul = 1; applyVolume(); }
-    loadedUid = t.uid; loadedAt = Date.now(); A.load(t, want, S.playing); if (A === YTP) YTP.rate(roomSpeed()); return;
+    dropPreload(); if (A === YTP) { YTP.mul = 1; applyVolume(); }
+    loadedUid = t.uid; loadedAt = Date.now(); idleSince = 0; A.load(t, want, S.playing); if (A === YTP) YTP.rate(roomSpeed()); return;
   }
   if (A === YTP) YTP.rate(roomSpeed());
   // a new song: the room's clock waits for the first player to really start, so nobody skips the start to catch up
@@ -149,13 +158,16 @@ function applySync(force) {
   if (S.playing) {
     if (!A.isPlaying() && !A.isBusy()) A.play();
     else if (!A.isPlaying()) {
-      const stuck = Date.now() - loadedAt;
+      idleSince = idleSince || Date.now();
+      const stuck = Date.now() - idleSince;
       if (A === YTP && YTP.st === -1 && stuck > 3000) A.play();
-      if (stuck > 9000 && retried !== t.uid && !(A === YTP && YTP.st === 3)) { retried = t.uid; loadedUid = null; return; } // load it once more
+      if (stuck > (A === YTP && YTP.st === 3 ? 15000 : 9000) && retried !== t.uid) { retried = t.uid; loadedUid = null; idleSince = 0; return; } // load it once more
     }
+    if (A.isPlaying()) idleSince = 0;
     lastDrift = A.isPlaying() ? A.time() - want : 0;
     if (A.isPlaying() && Math.abs(lastDrift) > tol) A.seek(want + (A === YTP ? 0.15 : 0.3));
   } else {
+    idleSince = 0;
     if (A.isPlaying()) A.pause();
     if (force && Math.abs(A.time() - want) > 1) A.seek(want);
     lastDrift = 0;

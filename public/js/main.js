@@ -63,11 +63,11 @@ let pendingPl = (location.hash.match(/pl=([\w]+)/) || [])[1] || null;
 
 /* ---------------- join ---------------- */
 on("preview", (p) => {
+  if (joined) { roomLink = p.link || roomLink; return; } // reconnected: the door is gone already
   $("joinRoom").textContent = p.roomName; $("joinTag").textContent = p.tagline || "";
   $("joinCount").textContent = p.count ? `${p.count} ${p.count === 1 ? "person is" : "people are"} listening` : "You're the first one here";
   if (p.current) { $("joinNow").hidden = false; $("joinNow").innerHTML = `<img src="${esc(thumbOf(p.current))}" alt=""><div><div class="live">● Now playing</div><b>${esc(p.current.title)}</b><div class="muted">${esc(p.current.author || "")}</div></div>`; }
   roomLink = p.link || roomLink;
-  if (joined) return;
   const A = window.AsenaApp;
   if (isDesktop && hostKey && (myName || p.hostNamed)) return doJoin(); // your own room: your account, no door
   if (isDesktop && myName && store.get("am-carried") === "1") return doJoin(); // visiting a friend from the app: you're already you
@@ -121,3 +121,4 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
 YTP.init();
 SCP.init();
 connect();
+window.amStarted = true; // index.html takes the "Connecting…" screen away

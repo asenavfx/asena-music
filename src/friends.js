@@ -34,11 +34,11 @@ function createFriends({ dataDir, presence, onChange, onRequest = () => {}, onAc
   let S = null, lastErr = null, ready = false, base = null;
   let knownIncoming = new Set(st.knownIncoming || []);
 
-  async function api(method, p, body, raw) {
+  async function api(method, p, body, raw, ms = 12000) {
     base = await pickBase();
     const headers = { "x-id": normCode(st.code), "x-key": st.key };
     if (body !== undefined && !raw) headers["content-type"] = "application/json";
-    const r = await fetch(base + "/_s" + p, { method, headers, body: raw ? body : body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(12000) });
+    const r = await fetch(base + "/_s" + p, { method, headers, body: raw ? body : body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(ms) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error(j.error || "HTTP " + r.status); e.code = j.error; throw e; }
     return j;
@@ -156,7 +156,7 @@ function createFriends({ dataDir, presence, onChange, onRequest = () => {}, onAc
       online: S?.online || 0, error: lastErr,
     }),
     // AI helpers on the relay (the Anthropic key lives there): kind "queue" or "parse"
-    async ai(kind, body) { await ensure(); return api("POST", "/ai/" + kind, body); },
+    async ai(kind, body) { await ensure(); return api("POST", "/ai/" + kind, body, false, kind === "queue" ? 35000 : 12000); },
     async search(q) {
       await ensure();
       const j = await api("GET", "/search?q=" + encodeURIComponent(String(q || "").slice(0, 40)));

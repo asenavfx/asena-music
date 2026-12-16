@@ -113,6 +113,7 @@ const on = (type, fn) => { (handlers[type] = handlers[type] || []).push(fn); };
 
 function connect() {
   ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host);
+  const w = ws; setTimeout(() => { if (w.readyState === 0) w.close(); }, 20000); // hung: onclose tries again
   ws.onopen = () => { bestRtt = Infinity; pingBurst(); if (joined) hello(); };
   ws.onclose = () => { setSync("bad", "reconnecting"); setTimeout(connect, 1200); };
   ws.onmessage = (e) => {
@@ -261,9 +262,9 @@ function reg(t) {
 function artistOf(t) {
   if (!t) return "";
   if (t.artist) return t.artist;
-  const a = String(t.author || "").replace(/^officials+/i, "").replace(/s*-s*Topic$/i, "").replace(/VEVO$/i, "").replace(/s*(official|music|records)$/i, "").trim();
-  const dash = String(t.title || "").split(/s[-–—]s/);
-  if (t.source === "yt" && dash.length > 1 && a && !dash[0].toLowerCase().includes(a.toLowerCase().slice(0, 6)) && !/topic$/i.test(t.author || "")) return dash[0].replace(/s(ft.?|feat.?|x|&|,).*$/i, "").trim();
+  const a = String(t.author || "").replace(/^official\s+/i, "").replace(/\s*-\s*Topic$/i, "").replace(/VEVO$/i, "").replace(/\s+(official|music|records)$/i, "").trim();
+  const dash = String(t.title || "").split(/\s[-–—]\s/);
+  if (t.source === "yt" && dash.length > 1 && a && !dash[0].toLowerCase().includes(a.toLowerCase().slice(0, 6)) && !/topic$/i.test(t.author || "")) return dash[0].replace(/(?:\s(?:ft\.?|feat\.?|x|&)\s|,).*$/i, "").trim();
   return a;
 }
 const artistLink = (t, text) => { const a = artistOf(t); return a ? `<a href="#" class="artist-link" data-artist="${esc(a)}">${esc(text ?? t.author ?? a)}</a>` : esc(text ?? t.author ?? ""); };

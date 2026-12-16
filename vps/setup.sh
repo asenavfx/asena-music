@@ -23,6 +23,8 @@ id asena >/dev/null 2>&1 || useradd --system --home /opt/asena-relay --shell /us
 mkdir -p /opt/asena-relay /var/lib/asena-relay
 install -m 644 /root/relay.js /opt/asena-relay/relay.js
 for f in social.js ai.js; do [ -f /root/$f ] && install -m 644 /root/$f /opt/asena-relay/$f; done
+# the app's own files, so friends load them from here: node build/relay-app.js && scp -r dist/relay-app/. root@SERVER:/root/app/
+[ -d /root/app ] && mkdir -p /opt/asena-relay/app && cp -r /root/app/. /opt/asena-relay/app/ || true
 cd /opt/asena-relay
 [ -f package.json ] || echo '{"name":"asena-relay","private":true}' > package.json
 [ -d node_modules/ws ] && [ -d node_modules/@anthropic-ai/sdk ] || npm install --silent --no-audit --no-fund ws@8 @anthropic-ai/sdk@1 >/dev/null

@@ -3,19 +3,20 @@
 // and every request / WebSocket they make is carried over that one connection to the host's PC.
 // Friends only ever see this server's address, never the host's IP.
 "use strict";
-const http = require("http"), fs = require("fs"), path = require("path"), crypto = require("crypto");
+const http = require("http"), fs = require("fs"), path = require("path"), crypto = require("crypto"), zlib = require("zlib");
 const { WebSocketServer } = require("ws");
 const { createSocial } = require("./social");
 
 const PORT = +process.env.PORT || 8080;
 const DATA = process.env.DATA || "/var/lib/asena-relay";
 const SITE = "https://asenatools.com/asena-music/";
+const TYPES = { ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".json": "application/json", ".bin": "application/octet-stream" };
 const MAX_BODY = 30 << 20, MAX_SOCKETS = 300, REQ_TIMEOUT = 30e3;
 fs.mkdirSync(DATA, { recursive: true });
 const HOSTS_FILE = path.join(DATA, "hosts.json");
 let owners = {}; try { owners = JSON.parse(fs.readFileSync(HOSTS_FILE, "utf8")); } catch {}
 const saveOwners = () => fs.writeFile(HOSTS_FILE, JSON.stringify(owners), () => {});
-const sha = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
+const sha = (s) => crypto.createHash("sha256").update(Buffer.isBuffer(s) ? s : String(s)).digest("hex");
 const norm = (c) => String(c || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 // RELAY_HOST: the backup name of this server (keep in step with src/config.js; set ASENA_RELAY_HOST to change it)
@@ -32,7 +33,26 @@ function waitRoom(code, ms) {
   if (rooms.get(code) || !t || Date.now() - t > 120e3) return Promise.resolve(rooms.get(code) || null);
   return new Promise((ok) => { const t0 = Date.now(); const i = setInterval(() => { const r = rooms.get(code); if (r || Date.now() - t0 > ms) { clearInterval(i); ok(r || null); } }, 200); });
 }
-// the app's static files, per room: served only when the host can't answer right now
+// Official copies of the app's files (put in app/ next to this file by setup), found by the hash in /js/x.js?v=<hash>. The hash is
+// the file's content, so a match is exactly what the host would send: no trip to the host's PC, whatever its upload speed.
+const APP = path.join(__dirname, "app"), official = new Map(); // "/js/x.js?v=hash" -> { b, gz, type }
+(function scan(dir, rel) {
+  let list = []; try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch {}
+  for (const e of list) {
+    if (e.isDirectory()) { scan(path.join(dir, e.name), rel + "/" + e.name); continue; }
+    const b = fs.readFileSync(path.join(dir, e.name)), type = TYPES[path.extname(e.name)]; if (!type) continue;
+    // folders are app/<version>/js/x.js: several versions side by side, as not everyone updates at once
+    const p = rel.replace(/^\/[^/]+/, "") + "/" + e.name, hash = sha(b).slice(0, 16);
+    official.set(p + "?v=" + hash, { b, gz: /text|svg|json|octet/.test(type) ? zlib.gzipSync(b, { level: 9 }) : null, type });
+  }
+})(APP, "");
+function fromOfficial(req, p, res) {
+  const f = official.get(p); if (!f) return false;
+  const gz = f.gz && /\bgzip\b/.test(req.headers["accept-encoding"] || ""), b = gz ? f.gz : f.b;
+  res.writeHead(200, { "content-type": f.type, "cache-control": "public, max-age=31536000, immutable", vary: "accept-encoding", ...(gz ? { "content-encoding": "gzip" } : {}), "content-length": b.length });
+  res.end(b); return true;
+}
+// the app's static files, per room: served when the host can't answer right now, and for fingerprinted files always
 const STATIC = /^\/(?:$|index\.html$|(?:js|css|vendor|fonts|models|brand|icons|img)\/|sw\.js$|manifest)/;
 const files = new Map(); // code -> { at, size, map: Map(path -> {s, h, b}) }
 function keep(code, path, m, body) {
@@ -42,9 +62,9 @@ function keep(code, path, m, body) {
   if (f.size + body.length > 16 << 20) return; // shortcut: 16 MB per room, plenty for the app's files
   f.map.set(path, { s: 200, h: cleanHeaders(m.h), b: body }); f.size += body.length; f.at = Date.now();
 }
-function fromKept(code, path, res) {
+function fromKept(code, path, res, req) {
   const k = files.get(code) && files.get(code).map.get(path);
-  if (!k || res.headersSent) return false;
+  if (!k || res.headersSent || (k.h["content-encoding"] && !/\bgzip\b/.test(req.headers["accept-encoding"] || ""))) return false;
   try { res.writeHead(200, { ...k.h, "content-length": k.b.length, "x-asena-kept": "1" }); res.end(k.b); } catch {}
   return true;
 }
@@ -98,8 +118,9 @@ const server = http.createServer((req, res) => {
   req.on("data", (c) => { size += c.length; if (size > MAX_BODY) { tooBig = true; req.destroy(); } else chunks.push(c); });
   req.on("end", async () => {
     if (tooBig) return;
+    if (req.method === "GET" && /\?v=[0-9a-f]{16}$/.test(r.path) && (fromOfficial(req, r.path, res) || fromKept(r.code, r.path, res, req))) return;
     // a short blip: the app's own files come from the copy kept here right away; everything else waits for the host
-    if (!rooms.get(r.code) && req.method === "GET" && Date.now() - (downAt.get(r.code) || 0) < 120e3 && fromKept(r.code, r.path, res)) return;
+    if (!rooms.get(r.code) && req.method === "GET" && Date.now() - (downAt.get(r.code) || 0) < 120e3 && fromKept(r.code, r.path, res, req)) return;
     const room = rooms.get(r.code) || (await waitRoom(r.code, 15e3));
     if (!room) {
       if (/^\/(api|u|ws)\b/.test(r.path) || req.headers.accept === "application/json") { res.writeHead(503, { "content-type": "application/json" }); return res.end('{"error":"ROOM_OFFLINE"}'); }
@@ -109,8 +130,8 @@ const server = http.createServer((req, res) => {
     const id = nextId++;
     const page = wantsPage(req);
     const get = req.method === "GET";
-    const timer = setTimeout(() => { room.pending.delete(id); if (res.headersSent || (get && fromKept(r.code, r.path, res))) return; if (page) return retryPage(res, 504); res.writeHead(504); res.end(); }, page ? 15e3 : REQ_TIMEOUT);
-    room.pending.set(id, { res, timer, page, code: r.code, path: get ? r.path : null });
+    const timer = setTimeout(() => { room.pending.delete(id); if (res.headersSent || (get && fromKept(r.code, r.path, res, req))) return; if (page) return retryPage(res, 504); res.writeHead(504); res.end(); }, page ? 15e3 : REQ_TIMEOUT);
+    room.pending.set(id, { req, res, timer, page, code: r.code, path: get ? r.path : null });
     const headers = cleanHeaders(req.headers); headers["x-forwarded-for"] = clientIp(req); headers["x-asena-relay"] = "1";
     send(room, { t: "req", id, m: req.method, p: r.path, h: headers, b: size ? Buffer.concat(chunks).toString("base64") : "" });
   });
@@ -120,8 +141,9 @@ const server = http.createServer((req, res) => {
 function send(room, msg) { try { room.ws.send(JSON.stringify(msg)); } catch {} }
 
 // ---------- WebSockets ----------
-const hostWss = new WebSocketServer({ noServer: true, maxPayload: 64 << 20 });
-const friendWss = new WebSocketServer({ noServer: true, maxPayload: 8 << 20 });
+const deflate = { threshold: 512, zlibDeflateOptions: { level: 5 } };
+const hostWss = new WebSocketServer({ noServer: true, maxPayload: 64 << 20, perMessageDeflate: deflate });
+const friendWss = new WebSocketServer({ noServer: true, maxPayload: 8 << 20, perMessageDeflate: deflate });
 
 server.on("upgrade", async (req, socket, head) => {
   const u = new URL(req.url, "http://x");
@@ -177,7 +199,7 @@ function hostConnected(ws, code, req) {
 }
 function dropRoom(code, room) {
   downAt.set(code, Date.now());
-  for (const [, p] of room.pending) { clearTimeout(p.timer); try { if (!p.res.headersSent && !(p.path && fromKept(code, p.path, p.res))) { if (p.page) retryPage(p.res, 503); else { p.res.writeHead(503); p.res.end(); } } } catch {} }
+  for (const [, p] of room.pending) { clearTimeout(p.timer); try { if (!p.res.headersSent && !(p.path && fromKept(code, p.path, p.res, p.req))) { if (p.page) retryPage(p.res, 503); else { p.res.writeHead(503); p.res.end(); } } } catch {} }
   for (const [, f] of room.sockets) { try { f.close(1012, "host left"); } catch {} }
   room.pending.clear(); room.sockets.clear();
 }
