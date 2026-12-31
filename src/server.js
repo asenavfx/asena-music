@@ -203,15 +203,16 @@ function start(opts = {}) {
     clearTimeout(starting.timer); starting = null;
     room.position = at; room.since = Date.now(); armEndTimer(); sync();
   }
-  const trackKey = (t) => t ? (t.source === "sc" ? "sc:" + t.url : "yt:" + t.id) : "";
+  const trackKey = (t) => t ? (t.source === "sc" || t.source === "ia" ? t.source + ":" + t.url : "yt:" + t.id) : "";
   const cleanTrack = (t) => ({
     source: t.source, id: t.id, url: t.url, q: t.q, title: String(t.title || "").slice(0, 200),
     author: String(t.author || "").slice(0, 120), duration: Number(t.duration) || 0, thumb: String(t.thumb || "").slice(0, 500),
     ...(t.start > 0 ? { start: Math.min(3600, +t.start) } : {}), ...(t.end > 0 ? { end: Math.min(7200, +t.end) } : {}),
     ...(t.fade >= 0 && t.fade !== null && t.fade !== "" ? { fade: Math.min(20, +t.fade) } : {}), ...(t.pair ? { pair: String(t.pair).slice(0, 80) } : {}),
+    ...(t.source === "ia" && /^https?:\/\/creativecommons\.org\//.test(t.license || "") ? { license: String(t.license).slice(0, 120) } : {}),
     ...(/^https:\/\/is\d-ssl\.mzstatic\.com\//.test(t.art || "") ? { art: t.art, album: String(t.album || "").slice(0, 120), genre: String(t.genre || "").slice(0, 40), year: String(t.year || "").slice(0, 4), artist: String(t.artist || "").slice(0, 120) } : {}),
   });
-  const validTrack = (t) => (t.source === "yt" && /^[\w-]{11}$/.test(t.id)) || (t.source === "sc" && /^https:\/\/soundcloud\.com\//.test(t.url || "")) || (t.source === "pending" && t.q);
+  const validTrack = (t) => (t.source === "yt" && /^[\w-]{11}$/.test(t.id)) || (t.source === "sc" && /^https:\/\/soundcloud\.com\//.test(t.url || "")) || (t.source === "ia" && src.IA_URL.test(t.url || "") && t.id === t.url) || (t.source === "pending" && t.q);
 
   // ---------------- clients ----------------
   const clients = new Map(); // ws -> { cid, name, color, role, joined, token }
@@ -816,7 +817,7 @@ function start(opts = {}) {
       if (p === "/api/img") {
         const u = q.get("u") || "";
         let host; try { const x = new URL(u); if (x.protocol !== "https:") throw 0; host = x.hostname; } catch { return json(res, {}, 400); }
-        if (!/(^|\.)(ytimg\.com|sndcdn\.com|scdn\.co|spotifycdn\.com|mzstatic\.com)$/.test(host)) return json(res, {}, 403);
+        if (!/(^|\.)(archive\.org|ytimg\.com|sndcdn\.com|scdn\.co|spotifycdn\.com|mzstatic\.com)$/.test(host)) return json(res, {}, 403);
         if (!imgCache.has(u)) {
           const r = await fetch(u, { signal: AbortSignal.timeout(10000) });
           const type = r.headers.get("content-type") || "image/jpeg";

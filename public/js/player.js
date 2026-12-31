@@ -122,6 +122,29 @@ const SCP = {
   vol(v) { this.w?.setVolume(v); },
 };
 
+// free (Creative Commons) songs: a plain audio file
+const AP = {
+  a: null,
+  el() {
+    if (this.a) return this.a;
+    const a = this.a = new Audio(); a.preload = "auto";
+    a.onended = () => onEnded(); a.onerror = () => { if (a.getAttribute("src")) onError(); };
+    a.onplaying = () => { $("tap").hidden = true; };
+    applyVolume(); return a;
+  },
+  load(t, at, play) {
+    const a = this.el(); a.src = t.url;
+    a.addEventListener("loadedmetadata", () => { try { a.currentTime = at || 0; } catch {} }, { once: true });
+    if (play) a.play().catch(() => {});
+  },
+  play() { this.a?.play().catch(() => {}); }, pause() { this.a?.pause(); }, stop() { this.a?.pause(); },
+  seek(s) { if (this.a) this.a.currentTime = s; },
+  time() { return this.a?.currentTime || 0; }, dur() { return this.a?.duration || 0; },
+  isPlaying() { return !!this.a && !this.a.paused && this.a.readyState > 2; }, isBusy() { return !this.a || (!this.a.paused && this.a.readyState < 3); },
+  vol(v) { if (this.a) this.a.volume = Math.max(0, Math.min(1, v / 100)); },
+  rate(r) { if (this.a && this.a.playbackRate !== r) this.a.playbackRate = r; },
+};
+
 let active = null, loadedUid = null, loadedAt = 0, lastDrift = 0, stuckSince = 0, idleSince = 0, retried = null;
 const onEnded = () => { if (S?.current && loadedUid === S.current.uid) send({ type: "ended", uid: S.current.uid, len: active?.dur() || 0 }); };
 let startedSent = null;
@@ -131,7 +154,7 @@ function applySync(force) {
   if (!joined || !S) return;
   const t = S.current;
   if (!t || S.loading || t.source === "pending") { if (active && loadedUid) { active.stop(); loadedUid = null; } return; }
-  const A = t.source === "sc" ? SCP : YTP;
+  const A = t.source === "sc" ? SCP : t.source === "ia" ? AP : YTP;
   if (A === YTP && !YTP.ready) return;
   if (active !== A) { active?.stop(); active = A; $("ytWrap").hidden = A !== YTP; $("scWrap").hidden = A !== SCP; }
   const want = expectedPos();
@@ -144,9 +167,9 @@ function applySync(force) {
     if (A === YTP && active === YTP && preload && preload.id === t.id && preload.ready && S.playing && !fading) { crossTo(t, want, 0); return; }
     if (fading) { clearInterval(fading); fading = null; for (const P of [YTP_FIRST, YT2]) if (P && P !== YTP) { P.stop(); P.mul = 1; } YTP.mul = 1; applyVolume(); }
     dropPreload(); if (A === YTP) { YTP.mul = 1; applyVolume(); }
-    loadedUid = t.uid; loadedAt = Date.now(); idleSince = 0; A.load(t, want, S.playing); if (A === YTP) YTP.rate(roomSpeed()); return;
+    loadedUid = t.uid; loadedAt = Date.now(); idleSince = 0; A.load(t, want, S.playing); if (A.rate) A.rate(roomSpeed()); return;
   }
-  if (A === YTP) YTP.rate(roomSpeed());
+  if (A.rate) A.rate(roomSpeed());
   // a new song: the room's clock waits for the first player to really start, so nobody skips the start to catch up
   if (S.starting && S.playing) {
     if (A.isPlaying()) { if (startedSent !== t.uid) { startedSent = t.uid; send({ type: "started", uid: t.uid, at: A.time() }); } }
@@ -184,7 +207,7 @@ function playerPos() {
 let volume = Number(store.get("am-vol", 80)), muted = store.get("am-muted", "0") === "1";
 function applyVolume() {
   const v = muted ? 0 : volume;
-  YTP_FIRST.vol(v); if (YT2) YT2.vol(v); SCP.vol(v);
+  YTP_FIRST.vol(v); if (YT2) YT2.vol(v); SCP.vol(v); AP.vol(v);
   $("vol").value = volume;
   $("vol").style.background = "";
   setIcon($("muteBtn").querySelector("svg"), muted || volume === 0 ? "mute" : volume < 40 ? "volLow" : "vol");

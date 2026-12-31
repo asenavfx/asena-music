@@ -15,4 +15,4 @@ async function up(name) {
   }
   console.log("ok", name, b.length);
 }
-(async () => { for (const f of [`Asena-Music-Setup-${v}.exe`, "Asena-Music-Portable.exe", "index.html", "version.json", "latest.yml"]) await up(f); })().catch((e) => { console.error(e.message); process.exit(1); });
+(async () => { for (const f of [`Asena-Music-Setup-${v}.exe`, "Asena-Music-Portable.exe", "Asena-Music.apk", "index.html", "version.json", "latest.yml"]) await up(f); })().catch((e) => { console.error(e.message); process.exit(1); });

@@ -39,6 +39,7 @@ const P = {
   refresh: '<path d="M20 11a8 8 0 0 0-14.8-3.6L3 10"/><path d="M3 4v6h6"/><path d="M4 13a8 8 0 0 0 14.8 3.6L21 14"/><path d="M21 20v-6h-6"/>',
   link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
   plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
+  download: '<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>',
   save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3"/><path d="M8 21v-7h8v7"/>',
   x: '<path d="M6 6l12 12"/><path d="M18 6 6 18"/>',
   smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15" cy="10" r=".9" fill="currentColor"/>',
@@ -243,6 +244,7 @@ const thumbOf = (t) => t?.art || t?.thumb || (t?.source === "yt" ? `https://i.yt
 function srcTag(t) {
   if (!t) return "";
   if (t.source === "sc") return `<span class="src sc">SoundCloud</span>`;
+  if (t.source === "ia") return `<span class="src sc">Free</span>`;
   if (t.source === "pending") return /mzstatic/.test(t.thumb || "") ? "" : `<span class="src sp">Spotify</span>`;
   return `<span class="src yt">YouTube</span>`;
 }
@@ -272,9 +274,9 @@ document.addEventListener("click", (e) => { const a = e.target.closest("[data-ar
 function trackRow(t, i, extra = "") {
   const k = reg(t);
   return `${i != null ? `<span class="idx">${i + 1}</span>` : ""}
-    <img class="th ${t.art || /mzstatic/.test(t.thumb || "") || t.source === "sc" || t.source === "pending" ? "sq" : ""}" src="${esc(thumbOf(t))}" alt="" loading="lazy">
+    <img class="th ${t.art || /mzstatic/.test(t.thumb || "") || t.source === "sc" || t.source === "ia" || t.source === "pending" ? "sq" : ""}" src="${esc(thumbOf(t))}" alt="" loading="lazy">
     <div class="meta"><div class="t">${esc(t.title)}</div><div class="s">${srcTag(t)}<span>${artistLink(t)}${t.extra ? " · " + esc(t.extra) : ""}${t.duration ? " · " + fmt(t.duration) : ""}</span></div></div>
-    <div class="acts">${extra || quickActs(k)}<button class="ib sm" data-tm="${k}" data-pop-anchor title="More" aria-label="More options">${icon("more")}</button></div>`;
+    <div class="acts">${extra || quickActs(k)}${t.source === "ia" ? `<button class="ib sm" data-save="${k}" title="Download" aria-label="Download">${icon("download")}</button>` : ""}<button class="ib sm" data-tm="${k}" data-pop-anchor title="More" aria-label="More options">${icon("more")}</button></div>`;
 }
 function quickActs(k) {
   if (can()) return `<button class="ib sm" data-ta="now" data-k="${k}" title="Play now for everyone" aria-label="Play now">${icon("play")}</button><button class="ib sm" data-ta="end" data-k="${k}" title="Add to queue" aria-label="Add to queue">${icon("plus")}</button>`;
@@ -298,10 +300,22 @@ function trackMenu(anchor, t) {
   if (artistOf(t)) items.push({ text: "Go to " + artistOf(t), icon: "users", run: () => openArtist(artistOf(t)) });
   if (t.albumId) items.push({ text: "Go to album", icon: "library", run: () => openAlbum(t.albumId) });
   if (t.source === "yt") items.push({ text: "More like this", icon: "radio", run: () => moreLike(t) });
-  const url = t.source === "yt" ? `https://youtu.be/${t.id}` : t.source === "sc" ? t.url : null;
+  if (t.source === "ia") items.push({ text: "Download", icon: "download", run: () => saveSong(t) }, ...(window.asenaSave ? [{ text: "Download to another folder…", icon: "download", run: () => saveSong(t, true) }] : []));
+  const url = t.source === "yt" ? `https://youtu.be/${t.id}` : t.source === "sc" || t.source === "ia" ? t.url : null;
   if (url) items.push({ text: "Copy song link", icon: "copy", run: () => copy(url, "Link copied") });
   menu(anchor, items);
 }
+// Download: only for free (Creative Commons) songs. The desktop app asks for a folder once, then saves there in one
+// click; the phone app saves to Music/Asena Music; a browser opens the file to save it.
+async function saveSong(t, other) {
+  const name = `${artistOf(t) ? artistOf(t) + " - " : ""}${t.title}`.replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").trim().slice(0, 120) + ".mp3";
+  try {
+    if (window.AsenaApp && AsenaApp.download) return toast(AsenaApp.download(t.url, name));
+    if (window.asenaSave) { toast("Downloading…"); return toast(await asenaSave(t.url, name, !!other), 4000); }
+  } catch { return toast("Couldn't download that song"); }
+  window.open(t.url, "_blank", "noopener");
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-save]"); if (!b) return; e.preventDefault(); e.stopPropagation(); const t = T.get(b.dataset.save); if (t) saveSong(t); }, true);
 document.addEventListener("click", (e) => {
   // a song card: the whole picture plays it (the round button only shows on hover, and phones have no hover)
   let a = e.target.closest("[data-ta]");

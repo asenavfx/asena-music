@@ -12,6 +12,8 @@ try {
     onState: (cb) => { if (typeof cb !== "function") return; ipcRenderer.removeAllListeners("am-audio-state"); ipcRenderer.on("am-audio-state", (_e, d) => cb(d)); },
   });
 } catch (e) {}
+// download a free song: to the folder you picked once (other: pick another one)
+try { if (/^https?:$/.test(location.protocol)) contextBridge.exposeInMainWorld("asenaSave", (url, name, other) => ipcRenderer.invoke("am-save", String(url || "").slice(0, 600), String(name || "").slice(0, 140), !!other)); } catch (e) {}
 try {
   if (/^https?:$/.test(location.protocol)) {
     const p = ipcRenderer.sendSync("am-profile");

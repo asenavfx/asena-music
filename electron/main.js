@@ -44,6 +44,27 @@ async function boot() {
     homeCalls.push(Date.now());
     try { return await srv.friendsHome(String(type), a && typeof a === "object" ? a : {}); } catch { return { error: "Couldn't reach your friends right now" }; }
   });
+  // "Download" on a free song: ask where once, then always save there
+  ipcMain.handle("am-save", async (e, url, name, other) => {
+    if (!trusted(e) || !win) return "Not available here";
+    if (!require("../src/sources").IA_URL.test(url)) return "Only free songs can be downloaded";
+    const fs = require("fs"), cfg = path.join(app.getPath("userData"), "downloads.json");
+    let dir = ""; try { dir = JSON.parse(fs.readFileSync(cfg, "utf8")).dir || ""; } catch {}
+    if (other || !dir || !fs.existsSync(dir)) {
+      const r = await dialog.showOpenDialog(win, { title: "Where should songs be saved?", defaultPath: dir || app.getPath("music"), properties: ["openDirectory", "createDirectory"] });
+      if (r.canceled || !r.filePaths[0]) return "Download cancelled";
+      dir = r.filePaths[0]; fs.writeFileSync(cfg, JSON.stringify({ dir }));
+    }
+    const base = String(name).replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").trim().replace(/\.mp3$/i, "").slice(0, 120) || "song";
+    let file = path.join(dir, base + ".mp3");
+    for (let n = 2; fs.existsSync(file); n++) file = path.join(dir, `${base} (${n}).mp3`);
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(120000) });
+      if (!r.ok) throw new Error();
+      fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+    } catch { return "Couldn't download that song"; }
+    return "Saved to " + dir;
+  });
   ipcMain.handle("am-add-friend", async (e, to) => {
     if (!trusted(e)) return "Not available here";
     adds = adds.filter((t) => Date.now() - t < 60e3);

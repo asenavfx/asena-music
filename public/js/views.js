@@ -186,7 +186,7 @@ $("sourceSeg").onclick = (e) => {
   const q = $("q").value.trim();
   if (q && !/^https?:|spotify:/.test(q)) return $("searchForm").requestSubmit();
   // empty search box: show something from that source right away
-  if (!q) { if (source === "yt") return discoverHome(); runSearch(source === "sc" ? "trending" : "new music this week", source, { label: source === "sc" ? "Popular on SoundCloud" : "New on YouTube" }); }
+  if (!q) { if (source === "yt") return discoverHome(); runSearch(source === "sc" ? "trending" : source === "ia" ? "electronic" : "new music this week", source, { label: source === "sc" ? "Popular on SoundCloud" : source === "ia" ? "Free to save (Creative Commons)" : "New on YouTube" }); }
 };
 // pages inside Discover (search, artist, album, genre) with a Back button
 const dStack = [];

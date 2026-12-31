@@ -175,6 +175,23 @@ async function scSearch(q, n = 10) {
   return out.filter(Boolean);
 }
 
+// Free music: Creative Commons albums from netlabels on the Internet Archive. These may be saved and shared
+// (the licence travels with the track), unlike YouTube, Spotify or SoundCloud, so only these get a download button.
+const IA_URL = /^https:\/\/archive\.org\/download\/[\w.-]+\/[^?#]+\.mp3$/;
+async function iaSearch(q, n = 24) {
+  const query = `collection:netlabels AND mediatype:audio AND licenseurl:*creativecommons* AND (${q.replace(/[^\p{L}\p{N} '-]/gu, " ").trim() || "music"})`;
+  const r = await get(`https://archive.org/advancedsearch.php?q=${encodeURIComponent(query)}&fl[]=identifier&fl[]=creator&fl[]=licenseurl&rows=8&output=json`, "json");
+  const albums = await Promise.all((r.response?.docs || []).map(async (d) => {
+    const m = await get(`https://archive.org/metadata/${encodeURIComponent(d.identifier)}/files`, "json").catch(() => null);
+    return (m?.result || []).filter((x) => x.format === "VBR MP3" && x.name).slice(0, 4).map((x) => ({
+      source: "ia", id: `https://archive.org/download/${d.identifier}/${x.name.split("/").map(encodeURIComponent).join("/")}`,
+      title: decode(x.title || x.name.replace(/\.mp3$/i, "").replace(/^\d+[\s.-]*/, "")), author: decode(x.artist || x.creator || [].concat(d.creator || "")[0] || ""),
+      duration: Math.round(+x.length || 0), thumb: `https://archive.org/services/img/${d.identifier}`, license: String(d.licenseurl || ""),
+    })).map((t) => ({ ...t, url: t.id })).filter((t) => IA_URL.test(t.url));
+  }));
+  return albums.flat().slice(0, n);
+}
+
 // ---------- the one function the server calls ----------
 // Returns { kind: "results" | "collection", title?, tracks }
 async function lookup(input, source = "yt", musicOnly = true) {
@@ -211,6 +228,7 @@ async function lookup(input, source = "yt", musicOnly = true) {
   if (/^https?:\/\//.test(q)) throw new Error("That link isn't YouTube, Spotify or SoundCloud");
 
   if (source === "sc") return { kind: "results", tracks: await scSearch(q) };
+  if (source === "ia") return { kind: "results", tracks: await iaSearch(q) };
   return { kind: "results", tracks: await ytSearch(q, 15, musicOnly) };
 }
 
@@ -463,4 +481,4 @@ async function transitions() {
   return data;
 }
 
-module.exports = { spotifyArt, transitions, lookup, resolvePending, related, lyrics, get, recommend, genre, trending, gifs, GENRES, ytSearch, ytMix, ytVideo };
+module.exports = { IA_URL, spotifyArt, transitions, lookup, resolvePending, related, lyrics, get, recommend, genre, trending, gifs, GENRES, ytSearch, ytMix, ytVideo };

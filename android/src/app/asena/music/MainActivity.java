@@ -2,6 +2,8 @@ package app.asena.music;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.DownloadManager;
+import android.os.Environment;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -143,6 +145,24 @@ public class MainActivity extends Activity {
             prefs.edit().putBoolean("background", on).apply();
             runOnUiThread(new Runnable() { public void run() { screenFlag(); roomChanged(inRoom); } });
         }
+        // "Download" on a free (Creative Commons) song: saved to Music/Asena Music, no questions asked
+        @JavascriptInterface public String download(String url, String name) {
+            if (url == null || !url.matches("https://archive\\.org/download/[\\w.-]+/[^?#]+\\.mp3")) return "Only free songs can be downloaded";
+            if (Build.VERSION.SDK_INT < 29 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(new Runnable() { public void run() { requestPermissions(new String[] { Manifest.permission.WRITE_EXTERNAL_STORAGE }, 4); } });
+                return "Allow storage, then tap Download again";
+            }
+            String file = (name == null ? "" : name).replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]+", " ").trim();
+            if (file.isEmpty()) file = "song.mp3";
+            if (!file.toLowerCase().endsWith(".mp3")) file += ".mp3";
+            try {
+                DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url))
+                    .setTitle(file).setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_MUSIC, "Asena Music/" + file);
+                ((DownloadManager) getSystemService(DOWNLOAD_SERVICE)).enqueue(r);
+                return "Saving to Music/Asena Music";
+            } catch (Exception e) { return "Couldn't download that song"; }
+        }
         @JavascriptInterface public void nowPlaying(final String title, final String by, final boolean playing) {
             runOnUiThread(new Runnable() { public void run() {
                 song = title; artist = by;
@@ -195,6 +215,7 @@ public class MainActivity extends Activity {
     }
 
     void togglePlay() { web.evaluateJavascript("(function(){var b=document.getElementById('playBtn');if(b)b.click();})()", null); }
+    void skip() { web.evaluateJavascript("(function(){if(typeof can==='function'&&can())send({type:'skip'});else if(typeof toast==='function')toast('Only the host or a DJ can skip');})()", null); }
     void leaveRoom() { song = null; artist = null; inRoom = false; web.loadUrl(HOME); }
 
     @Override
