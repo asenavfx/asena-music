@@ -495,7 +495,7 @@ function start(opts = {}) {
 
   let tunnel = null;
   async function startCloudflare(port) {
-    if (tunnel) return;
+    if (tunnel || process.platform === "android") return; // phones can't run cloudflared; the relay is the only link there
     tunnelPort = port;
     links.tunnel = "starting"; links.public = null; links.via = "cloudflare"; sync();
     try {
@@ -1238,7 +1238,8 @@ function start(opts = {}) {
 
   function lanUrls(port) {
     const out = [];
-    for (const [name, list] of Object.entries(os.networkInterfaces()))
+    let nets = {}; try { nets = os.networkInterfaces(); } catch {} // Android doesn't let apps list them
+    for (const [name, list] of Object.entries(nets))
       for (const i of list || []) if (i.family === "IPv4" && !i.internal) out.push({ name, url: `http://${i.address}:${port}` });
     const vpn = /vpn|radmin|hamachi|zerotier|tailscale|virtual|vethernet/i;
     return out.sort((a, b) => vpn.test(a.name) - vpn.test(b.name)).map((x) => x.url);

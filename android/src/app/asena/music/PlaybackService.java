@@ -27,6 +27,7 @@ public class PlaybackService extends Service {
     static final String ACT_UPDATE = "app.asena.music.UPDATE", ACT_STOP = "app.asena.music.STOP", ACT_TOGGLE = "app.asena.music.TOGGLE", ACT_LEAVE = "app.asena.music.LEAVE", ACT_NEXT = "app.asena.music.NEXT";
     static volatile boolean running = false;
 
+    static volatile String leaveText = "Leave room"; // "Close" in your own room
     MediaSession session; // lock screen, headphones and Bluetooth buttons
     PowerManager.WakeLock cpu;
     WifiManager.WifiLock wifi;
@@ -117,7 +118,7 @@ public class PlaybackService extends Service {
             .setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(0, 1))
             .addAction(new Notification.Action.Builder(Icon.createWithResource(this, playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play), playing ? "Pause" : "Play", toggle).build())
             .addAction(new Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_media_next), "Skip", next).build())
-            .addAction(new Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel), "Leave room", leave).build());
+            .addAction(new Notification.Action.Builder(Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel), leaveText, leave).build());
         if (Build.VERSION.SDK_INT >= 21) b.setCategory(Notification.CATEGORY_TRANSPORT);
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         return b.build();

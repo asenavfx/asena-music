@@ -1,4 +1,4 @@
-// node build/upload.js : sends dist/upload-to-asenatools/asena-music to asenatools.com, latest.yml (auto-update) last.
+// node build/upload.js [files...] : sends (just the named files, or) dist/upload-to-asenatools/asena-music to asenatools.com, latest.yml (auto-update) last.
 // Needs URL, AK, RK from Hostinger's "generate upload URL". In 8 MB pieces: the server drops an upload
 // that goes minutes without a finished request, which a whole installer on a slow line does.
 const fs = require("fs"), path = require("path");
@@ -15,4 +15,4 @@ async function up(name) {
   }
   console.log("ok", name, b.length);
 }
-(async () => { for (const f of [`Asena-Music-Setup-${v}.exe`, "Asena-Music-Portable.exe", "Asena-Music.apk", "index.html", "version.json", "latest.yml"]) await up(f); })().catch((e) => { console.error(e.message); process.exit(1); });
+(async () => { const only = process.argv.slice(2); for (const f of only.length ? only : [`Asena-Music-Setup-${v}.exe`, "Asena-Music-Portable.exe", "Asena-Music.apk", "index.html", "version.json", "latest.yml"]) await up(f); })().catch((e) => { console.error(e.message); process.exit(1); });

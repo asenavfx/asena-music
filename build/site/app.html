@@ -62,6 +62,11 @@ button,.btn{height:54px;padding:0 20px;border-radius:14px;border:0;background:#f
   </div>
   <canvas class="wave" id="wave" aria-hidden="true"></canvas>
 
+  <div class="card" id="mineCard" hidden>
+    <h2>Your room</h2>
+    <form id="mine"><button style="flex:1">Back to my room</button></form>
+  </div>
+
   <div class="card">
     <h2>Join a room</h2>
     <form id="f"><input id="code" placeholder="@username, ID or room link" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Username, ID or room link"><button>Join</button></form>
@@ -80,7 +85,7 @@ button,.btn{height:54px;padding:0 20px;border-radius:14px;border:0;background:#f
   <div class="card tips">
     <h2 style="color:var(--text)">Good to know</h2>
     <p id="screenTip"><b>Keep the screen on</b> while you listen. The music plays while the page is open.</p>
-    <p><b>Want to host?</b> Rooms run on a PC: get Asena Music for Windows at asenatools.com/asena-music.</p>
+    <p id="hostTip"><b>Want to host?</b> Get the Android app or Asena Music for Windows at asenatools.com/asena-music: your room starts as soon as you open it.</p>
     <p id="iosTip" hidden><b>iPhone:</b> tap Share → Add to Home Screen to keep this like an app.</p>
   </div>
 </div>
@@ -92,6 +97,8 @@ const load = () => { try { return JSON.parse(localStorage.getItem("am-recent") |
 const save = (l) => { try { localStorage.setItem("am-recent", JSON.stringify(l.slice(0, 12))); } catch {} };
 if (/iphone|ipad/i.test(navigator.userAgent) && !navigator.standalone) $("iosTip").hidden = false;
 // inside the Android app: the "keep playing with the screen off" switch
+// the Android app runs your own room: a way back to it
+if (window.AsenaApp && AsenaApp.hasRoom && AsenaApp.hasRoom()) { $("mineCard").hidden = false; $("hostTip").hidden = true; $("mine").onsubmit = (e) => { e.preventDefault(); AsenaApp.myRoom(); }; }
 if (window.AsenaApp && AsenaApp.getBackground) {
   $("bgCard").hidden = false;
   const tip = () => { $("screenTip").innerHTML = $("bg").checked ? "<b>Lock your phone any time.</b> The music keeps playing while you're in a room." : "<b>Keep the screen on</b> while you listen, or turn on the switch above."; };

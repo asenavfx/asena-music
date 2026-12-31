@@ -208,6 +208,8 @@ function parseHistory(text) {
 
 document.addEventListener("click", (e) => { if (e.target.closest("[data-wrapped]")) openWrapped(); });
 $("tasteBtn").onclick = openTasteImport;
+// the Android app: the join page takes room codes and links too, and has "Back to my room"
+if (window.AsenaApp) $("joinNote").innerHTML = 'Opens their room right here. Have a room code or link? <a href="https://asenatools.com/asena-music/app.html">Join with that</a>.';
 $("joinFriend").onsubmit = (e) => {
   e.preventDefault();
   const u = e.target.querySelector("input").value.trim();

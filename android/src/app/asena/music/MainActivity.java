@@ -14,6 +14,7 @@ import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
@@ -27,13 +28,14 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 /**
- * Asena Music for Android: joins rooms and plays along. Home is a page on asenatools.com, so it can
- * change without a new APK. While you're in a room, PlaybackService keeps the music going with the
+ * Asena Music for Android: opens your own room (the PC app's room server, running inside the app; see
+ * NodeRunner), and joins friends' rooms. The join page is on asenatools.com, so it can change without a new APK. While you're in a room, PlaybackService keeps the music going with the
  * screen off (switch: "Keep playing with the screen off" on the home page, on by default).
  */
 public class MainActivity extends Activity {
     static final String HOME = "https://asenatools.com/asena-music/app.html";
     static final String OFFLINE = "file:///android_asset/offline.html";
+    static final String STARTING = "file:///android_asset/starting.html";
     static final int PICK = 7;
 
     static volatile MainActivity live; // for the notification buttons
@@ -61,13 +63,17 @@ public class MainActivity extends Activity {
         if (u == null) return false;
         String s = u.getScheme(), h = u.getHost();
         if ("file".equals(s)) return true;
+        if ("http".equals(s) && mine(u)) return true;
         if (!"https".equals(s) || h == null) return false;
         return h.equals("asenatools.com") || h.endsWith(".asenatools.com") || h.endsWith(".trycloudflare.com") || h.equals(RELAY_HOST);
     }
-    /** a friend's room (not the home page or the website) */
+    /** your own room, running inside the app */
+    static boolean mine(Uri u) { return "http".equals(u.getScheme()) && ("localhost".equals(u.getHost()) || "127.0.0.1".equals(u.getHost())); }
+    /** your room or a friend's (not the join page or the website) */
     static boolean isRoom(String url) {
         if (url == null) return false;
         Uri u = Uri.parse(url);
+        if (mine(u)) return true;
         String h = u.getHost(), p = u.getPath() == null ? "/" : u.getPath();
         if (h == null || !"https".equals(u.getScheme())) return false;
         if (h.endsWith(".trycloudflare.com")) return true;
@@ -79,6 +85,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("asena", MODE_PRIVATE);
+        NodeRunner.ensure(getApplicationContext());
         live = this;
         web = new RoomWebView(this);
         web.setBackgroundColor(Color.parseColor("#0A0A0C"));
@@ -109,7 +116,7 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public void onPageFinished(WebView v, String url) { roomChanged(isRoom(url)); }
+            public void onPageFinished(WebView v, String url) { PlaybackService.leaveText = url != null && mine(Uri.parse(url)) ? "Close" : "Leave room"; roomChanged(isRoom(url)); }
 
             @Override
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
@@ -163,6 +170,9 @@ public class MainActivity extends Activity {
                 return "Saving to Music/Asena Music";
             } catch (Exception e) { return "Couldn't download that song"; }
         }
+        // the join page's "Back to my room"
+        @JavascriptInterface public boolean hasRoom() { return NodeRunner.hostUrl(MainActivity.this).startsWith("http"); }
+        @JavascriptInterface public void myRoom() { runOnUiThread(new Runnable() { public void run() { openMine(0); } }); }
         @JavascriptInterface public void nowPlaying(final String title, final String by, final boolean playing) {
             runOnUiThread(new Runnable() { public void run() {
                 song = title; artist = by;
@@ -202,8 +212,19 @@ public class MainActivity extends Activity {
     void open(Intent i) {
         Uri u = i == null ? null : i.getData();
         if (!online()) web.loadUrl(OFFLINE);
-        else if (u != null && inApp(u)) web.loadUrl(u.toString());
-        else web.loadUrl(HOME);
+        else if (u != null && inApp(u)) { waitFor++; web.loadUrl(u.toString()); }
+        else openMine(0);
+    }
+    /** open your own room; it takes a few seconds to start the first time, then the join page if it can't */
+    int waitFor = 0; // which openMine is still waiting (opening something else cancels it)
+    void openMine(final int tries) {
+        if (tries == 0) waitFor++;
+        final int me = waitFor;
+        String h = NodeRunner.hostUrl(this);
+        if (h.startsWith("http")) { web.loadUrl(h); return; }
+        if (h.startsWith("ERR") || tries > 120) { web.loadUrl(HOME); return; }
+        if (tries == 0) web.loadUrl(STARTING);
+        new Handler().postDelayed(new Runnable() { public void run() { if (me == waitFor) openMine(tries + 1); } }, 250);
     }
 
     @Override
@@ -216,7 +237,18 @@ public class MainActivity extends Activity {
 
     void togglePlay() { web.evaluateJavascript("(function(){var b=document.getElementById('playBtn');if(b)b.click();})()", null); }
     void skip() { web.evaluateJavascript("(function(){if(typeof can==='function'&&can())send({type:'skip'});else if(typeof toast==='function')toast('Only the host or a DJ can skip');})()", null); }
-    void leaveRoom() { song = null; artist = null; inRoom = false; web.loadUrl(HOME); }
+    void leaveRoom() {
+        song = null; artist = null; inRoom = false;
+        String u = web.getUrl();
+        if (u != null && mine(Uri.parse(u))) { quit(); return; }
+        openMine(0);
+    }
+    /** "Close" on your own room: the room stops (Node can't restart in the same process) */
+    void quit() {
+        PlaybackService.stop(this);
+        finishAndRemoveTask();
+        android.os.Process.killProcess(android.os.Process.myPid());
+    }
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {

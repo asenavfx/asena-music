@@ -18,7 +18,8 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:allowBackup="true"
         android:hardwareAccelerated="true"
-        android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/network"
+        android:extractNativeLibs="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
