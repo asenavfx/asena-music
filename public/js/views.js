@@ -270,7 +270,8 @@ const shelf = (tracks) => tracks.map(trackCard).join("");
 async function loadDiscover(force) {
   if (!disco.loaded) {
     disco.loaded = true;
-    const g = await (await authed("/api/discover?kind=genres")).json();
+    const g = await authed("/api/discover?kind=genres").then((r) => r.ok && r.json()).catch(() => null);
+    if (!g) { disco.loaded = false; return; } // not let in yet, or offline: try again next time
     const hues = ["#ff5c8a", "#ffb547", "#5ce1e6", "#8b5cf6", "#38d39f", "#ff7a45", "#c86bfa", "#4da3ff", "#f25f5c", "#9be15d"];
     $("genres").innerHTML = g.map((x, i) => `<button class="genre" data-genre="${x.key}" style="--g:${hues[i % hues.length]}">${esc(x.name)}</button>`).join("");
     loadTrending();

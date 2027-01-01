@@ -735,15 +735,17 @@ button.tcard { background: none; border: 0; padding: 0; color: inherit; cursor: 
 
 /* ===== phones ===== */
 @media (max-width: 700px) {
+  .view { overflow-x: hidden; }
+  ::-webkit-scrollbar { display: none; }
   .searchbar { flex-wrap: wrap; }
   .searchbar .wrap { flex: 1 1 100%; }
   .searchbar .seg { width: 100%; display: flex; }
-  .searchbar .seg button { flex: 1; }
+  .searchbar .seg button { flex: 1 0 auto; padding: 0 6px; font-size: .78rem; white-space: nowrap; }
   .view-head .sub { display: none; }
   .view-head { margin-bottom: 12px; }
   /* rows: keep the "more" button, tap the row menu for everything else */
   .row .acts { opacity: 1; }
-  .row .acts > :not([data-tm]):not(.tag):not(.btn) { display: none; }
+  .row .acts > :not([data-tm]):not([data-save]):not(.tag):not(.btn) { display: none; }
   .row .s .src { display: none; }
   .row .th { width: 52px; height: 52px; border-radius: 6px; }
   .row .th.sq { width: 52px; height: 52px; }

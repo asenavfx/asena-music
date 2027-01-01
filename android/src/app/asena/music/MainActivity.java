@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 import android.net.Uri;
@@ -16,6 +17,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
@@ -26,6 +28,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 
 /**
  * Asena Music for Android: opens your own room (the PC app's room server, running inside the app; see
@@ -89,7 +92,18 @@ public class MainActivity extends Activity {
         live = this;
         web = new RoomWebView(this);
         web.setBackgroundColor(Color.parseColor("#0A0A0C"));
-        setContentView(web);
+        FrameLayout box = new FrameLayout(this);
+        box.setBackgroundColor(Color.parseColor("#0A0A0C"));
+        box.addView(web);
+        setContentView(box);
+        // Android 15+ draws apps under the status bar, gesture bar and keyboard: keep the page clear of them
+        if (Build.VERSION.SDK_INT >= 35) box.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets w) {
+                Insets i = w.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                v.setPadding(i.left, i.top, i.right, i.bottom);
+                return WindowInsets.CONSUMED;
+            }
+        });
         screenFlag();
 
         WebSettings s = web.getSettings();
@@ -116,7 +130,12 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public void onPageFinished(WebView v, String url) { PlaybackService.leaveText = url != null && mine(Uri.parse(url)) ? "Close" : "Leave room"; roomChanged(isRoom(url)); }
+            public void onPageFinished(WebView v, String url) {
+                boolean own = url != null && mine(Uri.parse(url));
+                if (own) v.clearHistory(); // Back goes to the home screen, not to "Starting"
+                PlaybackService.leaveText = own ? "Close" : "Leave room";
+                roomChanged(isRoom(url));
+            }
 
             @Override
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
@@ -136,8 +155,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        if (state != null) web.restoreState(state);
-        else open(getIntent());
+        open(getIntent()); // not restoreState: your room has to start again first
     }
 
     /** the page tells us what's playing, and the home page has the on/off switch */
@@ -169,6 +187,11 @@ public class MainActivity extends Activity {
                 ((DownloadManager) getSystemService(DOWNLOAD_SERVICE)).enqueue(r);
                 return "Saving to Music/Asena Music";
             } catch (Exception e) { return "Couldn't download that song"; }
+        }
+        // the "couldn't start" screen's Try again (Node can only start once per process)
+        @JavascriptInterface public void restart() {
+            startActivity(Intent.makeRestartActivityTask(getComponentName()));
+            Runtime.getRuntime().exit(0);
         }
         // the join page's "Back to my room"
         @JavascriptInterface public boolean hasRoom() { return NodeRunner.hostUrl(MainActivity.this).startsWith("http"); }
@@ -215,14 +238,14 @@ public class MainActivity extends Activity {
         else if (u != null && inApp(u)) { waitFor++; web.loadUrl(u.toString()); }
         else openMine(0);
     }
-    /** open your own room; it takes a few seconds to start the first time, then the join page if it can't */
+    /** open your own room; it takes a few seconds to start the first time, the starting page says so if it can't */
     int waitFor = 0; // which openMine is still waiting (opening something else cancels it)
     void openMine(final int tries) {
         if (tries == 0) waitFor++;
         final int me = waitFor;
         String h = NodeRunner.hostUrl(this);
         if (h.startsWith("http")) { web.loadUrl(h); return; }
-        if (h.startsWith("ERR") || tries > 120) { web.loadUrl(HOME); return; }
+        if (h.startsWith("ERR") || tries > 240) { web.loadUrl(STARTING + "#" + Uri.encode(h.isEmpty() ? "It took too long" : h)); return; } // say so, never pretend it is the join page
         if (tries == 0) web.loadUrl(STARTING);
         new Handler().postDelayed(new Runnable() { public void run() { if (me == waitFor) openMine(tries + 1); } }, 250);
     }
@@ -258,12 +281,6 @@ public class MainActivity extends Activity {
             return;
         }
         super.onActivityResult(req, res, data);
-    }
-
-    @Override
-    protected void onSaveInstanceState(Bundle out) {
-        super.onSaveInstanceState(out);
-        web.saveState(out);
     }
 
     // note: the WebView is deliberately NOT paused in onPause/onStop, so a room keeps playing

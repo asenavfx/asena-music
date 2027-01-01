@@ -20,7 +20,7 @@ final class NodeRunner {
         started = true;
         final File files = app.getFilesDir(), dir = new File(files, "node"), data = new File(files, "room");
         data.mkdirs();
-        new File(data, "host-url.txt").delete();
+        new File(data, "host-url.txt").delete(); new File(data, "errors.txt").delete();
         new Thread(null, new Runnable() { public void run() {
             try {
                 // unpack the server from the APK after every install or update
@@ -30,7 +30,7 @@ final class NodeRunner {
                 System.loadLibrary("node");
                 System.loadLibrary("asenanode");
                 start(new String[] { "node", new File(dir, "main.js").getAbsolutePath(), data.getAbsolutePath() });
-                write(new File(data, "host-url.txt"), "ERR stopped");
+                write(new File(data, "host-url.txt"), "ERR stopped. " + read(new File(data, "errors.txt")));
             } catch (Throwable e) { write(new File(data, "host-url.txt"), "ERR " + e); }
         } }, "node", 32L << 20).start(); // V8 wants a big stack
     }

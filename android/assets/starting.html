@@ -7,5 +7,14 @@ button{height:50px;padding:0 26px;border-radius:14px;border:0;background:#fff;co
 svg{width:84px;height:84px}
 </style></head><body><div>
 <svg viewBox="0 0 512 512"><rect width="512" height="512" rx="114" fill="#141418"/><path d="M146 404 L256 120 L366 404" fill="none" stroke="#fff" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/><path d="M80 300 C126 300 128 238 170 238 C212 238 214 300 256 300 C298 300 300 362 342 362 C384 362 386 300 432 300" fill="none" stroke="#0b0b0e" stroke-width="54" stroke-linecap="round"/><path d="M80 300 C126 300 128 238 170 238 C212 238 214 300 256 300 C298 300 300 362 342 362 C384 362 386 300 432 300" fill="none" stroke="#a99bff" stroke-width="26" stroke-linecap="round"/></svg>
-<h1>Starting your room…</h1><p>A few seconds the first time.</p>
+<h1>Starting Asena Music…</h1><p>A few seconds the first time.</p>
+<button id="b" hidden onclick="AsenaApp.restart()">Try again</button>
+<script>
+const why = decodeURIComponent(location.hash.slice(1));
+if (why) {
+  document.querySelector("h1").textContent = "Asena Music couldn't start";
+  document.querySelector("p").textContent = "Send a screenshot of this to Asena: " + why;
+  document.getElementById("b").hidden = false;
+}
+</script>
 </div></body></html>

@@ -94,6 +94,7 @@ function toast(text, ms = 2600, onClick) {
 const params = new URLSearchParams(location.search);
 if (params.get("host")) { store.set("am-host", params.get("host")); history.replaceState(null, "", location.pathname + location.hash); }
 const hostKey = store.get("am-host", "");
+const phoneRoom = !!(window.AsenaApp && hostKey && location.hostname === "localhost"); // your own room, inside the Android app
 let cid = store.get("am-cid", "");
 // private: only ever sent to the room server, which shows everyone a hash of it instead
 if (!cid) { cid = "c" + [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, "0")).join(""); store.set("am-cid", cid); }
@@ -324,15 +325,16 @@ document.addEventListener("click", (e) => {
     const t = T.get(a.dataset.k); if (!t) return;
     const mode = a.dataset.ta;
     if (mode === "request") { send({ type: "request", track: t }); toast("Request sent"); }
-    else { send({ type: "add", track: t, mode }); toast(mode === "now" ? "Playing for everyone" : "Added to queue"); }
+    else { send({ type: "add", track: t, mode }); toast(mode === "now" ? (phoneRoom ? "Playing" : "Playing for everyone") : "Added to queue"); }
     setIcon(a.querySelector("svg"), "check");
     return;
   }
   const m = e.target.closest("[data-tm]");
   if (m) { const t = T.get(m.dataset.tm); if (t) trackMenu(m, t); return; }
-  // phones: tap anywhere on a song row for its menu (play, queue, playlist, artist…)
+  // phones, in a room with friends: tap anywhere on a song row for its menu (play, queue, playlist, artist…)
   if (innerWidth <= 700 && !e.target.closest("a,button,input,[draggable=true] .acts")) {
     const row = e.target.closest(".row"), more = row?.querySelector("[data-tm]");
+    if (phoneRoom && row?.querySelector("[data-ta=now]")) return row.querySelector("[data-ta=now]").click(); // your own room: a tap plays it
     if (more) { const t = T.get(more.dataset.tm); if (t) trackMenu(more, t); }
   }
 });

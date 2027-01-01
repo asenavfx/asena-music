@@ -17,10 +17,12 @@ const SITE = "https://asenatools.com/asena-music/";
   const mb = (f) => fs.existsSync(f) ? (fs.statSync(f).size / 1048576).toFixed(f.endsWith(".apk") ? 1 : 0) : "?";
 
   const setup = path.join(dist, `Asena-Music-Setup-${version}.exe`), portable = path.join(dist, `Asena-Music-Portable-${version}.exe`), apk = path.join(dist, "Asena-Music.apk");
-  const qr = await QR.toString(SITE + "Asena-Music.apk", { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: "#0a0a0c", light: "#ffffff" } });
+  // a new link for every build, so no phone or CDN serves the old APK from its cache
+  const apkUrl = "Asena-Music.apk" + (fs.existsSync(apk) ? "?v=" + require("crypto").createHash("sha256").update(fs.readFileSync(apk)).digest("hex").slice(0, 8) : "");
+  const qr = await QR.toString(SITE + apkUrl, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: "#0a0a0c", light: "#ffffff" } });
   const page = fs.readFileSync(path.join(__dirname, "site", "index.html"), "utf8")
     .replace(/__VERSION__/g, version).replace(/__SETUP_MB__/g, mb(setup)).replace(/__PORT_MB__/g, mb(portable))
-    .replace(/__APK_MB__/g, mb(apk)).replace("__QR__", qr.replace(/<\?xml[^>]*>/, ""));
+    .replace(/href="Asena-Music\.apk"/g, `href="${apkUrl}"`).replace(/__APK_MB__/g, mb(apk)).replace("__QR__", qr.replace(/<\?xml[^>]*>/, ""));
   fs.writeFileSync(path.join(out, "index.html"), page);
   console.log("  asena-music/index.html");
   for (const f of ["join.html", "app.html", "logo.svg", "icon.png"]) copy(path.join(__dirname, "site", f));

@@ -49,6 +49,7 @@ on("state", (m) => {
   if (view === "library") renderLibrary();
   if (libOpen && view === "library") openPlaylist(libOpen, true);
   applySync(true);
+  if (phoneRoom && !appBridge.home) { appBridge.home = true; go("discover"); } // your own room on the phone opens on search
   if (pendingPl) { const id = pendingPl; pendingPl = null; go("library"); openPlaylist(id); }
 });
 on("denied", (m) => {
@@ -73,7 +74,8 @@ on("preview", (p) => {
   if (isDesktop && myName && store.get("am-carried") === "1") return doJoin(); // visiting a friend from the app: you're already you
   if (A && A.getName) { // the Android app remembers who you are
     let n = ""; try { n = A.getName() || ""; const col = A.getColor && A.getColor(); if (COLORS.includes(col)) { myColor = col; store.set("am-color", col); } } catch {}
-    if (n) { $("nameInput").value = n; return doJoin(); }
+    if (n) $("nameInput").value = n;
+    if (n || phoneRoom) return doJoin(); // your own room: no door
     return;
   }
   if (myName && store.get("am-joined") === "1") return doJoin(); // this browser has joined before: no need to ask again

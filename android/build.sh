@@ -7,23 +7,30 @@
 # Android only installs an update over an existing app if it is signed with the same key.
 set -euo pipefail
 cd "$(dirname "$0")"
+OUTAPK="${OUTAPK:-../dist/Asena-Music.apk}"
 VC="${1:-1}"; VN="${2:-1.0}"
 export JAVA_HOME="${JAVA_HOME:-/c/Program Files/Eclipse Adoptium/jdk-21.0.12.101-hotspot}"
 export PATH="$JAVA_HOME/bin:$PATH"
 SDK="$(cd .. && pwd)/.android-sdk"; BT="$SDK/build-tools/35.0.0"; JAR="$SDK/platforms/android-35/android.jar"
-OUT=out; rm -rf "$OUT"; mkdir -p "$OUT/flat" "$OUT/gen" "$OUT/classes" "$OUT/dex" "$OUT/assets" "$OUT/node" "$OUT/lib/lib/arm64-v8a"
+OUT=out; rm -rf "$OUT"; mkdir -p "$OUT/flat" "$OUT/gen" "$OUT/classes" "$OUT/dex" "$OUT/assets" "$OUT/node"
 
 # the room server (the PC app's src/ and public/), zipped into the APK; the app unpacks it on first start
 cp -r assets/. "$OUT/assets/"
 cp node/main.js ../package.json "$OUT/node/"; cp -r ../src ../public "$OUT/node/"
 (cd .. && node android/node/deps.js) | while read -r d; do mkdir -p "$OUT/node/$d"; cp -r "../$d/." "$OUT/node/$d/"; done
+node node/no-icu.js "$OUT/node/src"
 (cd "$OUT/node" && "$JAVA_HOME/bin/jar" -cMf ../assets/node.zip .)
 
-# Node.js itself (arm64 phones), the C++ runtime it needs, and the bridge that starts it
-NM="$SDK/nodejs-mobile/bin/arm64-v8a"; TC="$SDK/ndk/toolchains/llvm/prebuilt/windows-x86_64"
-cp "$NM/libnode.so" "$TC/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "$OUT/lib/lib/arm64-v8a/"
-"$TC/bin/clang++.exe" --target=aarch64-linux-android24 -shared -fPIC -O2 -Wl,-soname,libasenanode.so \
-  -o "$OUT/lib/lib/arm64-v8a/libasenanode.so" jni/bridge.cpp -L"$NM" -lnode
+# Node.js itself, the C++ runtime it needs, and the bridge that starts it. Phones are arm64;
+# ABIS="arm64-v8a x86_64" OUTAPK=... makes a build that also runs on the PC emulator.
+TC="$SDK/ndk/toolchains/llvm/prebuilt/windows-x86_64"
+for ABI in ${ABIS:-arm64-v8a}; do
+  case "$ABI" in arm64-v8a) T=aarch64-linux-android;; x86_64) T=x86_64-linux-android;; *) echo "unknown ABI $ABI"; exit 1;; esac
+  NM="$SDK/nodejs-mobile/bin/$ABI"; L="$OUT/lib/lib/$ABI"; mkdir -p "$L"
+  cp "$NM/libnode.so" "$TC/sysroot/usr/lib/$T/libc++_shared.so" "$L/"
+  "$TC/bin/clang++.exe" --target=${T}24 -shared -fPIC -O2 -Wl,-soname,libasenanode.so \
+    -o "$L/libasenanode.so" jni/bridge.cpp -L"$NM" -lnode
+done
 
 "$BT/aapt2.exe" compile --dir res -o "$OUT/flat"
 "$BT/aapt2.exe" link -I "$JAR" --manifest AndroidManifest.xml -A "$OUT/assets" --java "$OUT/gen" \
@@ -44,5 +51,5 @@ if [ ! -f asena-release.jks ]; then
 fi
 PW="$(cat keystore-password.txt | tr -d '\r\n')"
 "$BT/apksigner.bat" sign --v4-signing-enabled false --ks asena-release.jks --ks-key-alias asena --ks-pass "pass:$PW" --key-pass "pass:$PW" \
-  --out ../dist/Asena-Music.apk "$OUT/aligned.apk"
-"$BT/apksigner.bat" verify ../dist/Asena-Music.apk && ls -l ../dist/Asena-Music.apk
+  --out "$OUTAPK" "$OUT/aligned.apk"
+"$BT/apksigner.bat" verify "$OUTAPK" && ls -l "$OUTAPK"
